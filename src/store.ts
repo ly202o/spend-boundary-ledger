@@ -1,5 +1,5 @@
 import type { Ledger, LedgerWorkspace, TrashEntry } from './types'
-import { categoryGroups, defaultCategoryGroups } from './categories.ts'
+import { addCommonCategories, categoryGroups, defaultCategoryGroups } from './categories.ts'
 import { diningBudgetId, diningKind } from './dining.ts'
 
 const key = 'spend-boundary-ledger-v1'
@@ -41,6 +41,9 @@ export function normalizeLedger(ledger: Ledger): Ledger {
     const foodGroup=ledger.categoryGroups?.find(group=>group.kind==='meal')
     const foodId=ledger.budgets?.find(item=>item.kind==='meal')?.id
     ledger={...ledger,transactions:ledger.transactions.map(item=>diningKind(item)?{...item,diningKind:diningKind(item)!,categoryGroup:foodGroup?.name||'饮食',budgetId:foodId}:item)}
+  }
+  if (ledger.categoryPresetVersion !== 1) {
+    ledger = {...ledger, categoryPresetVersion: 1, categoryGroups: addCommonCategories(categoryGroups(ledger))}
   }
   const rent = ledger.expenses?.find(expense => expense.id === 'rent' || expense.title === '房租')
   const rentBudget = ledger.rentBudget ?? rent?.amount ?? 1500

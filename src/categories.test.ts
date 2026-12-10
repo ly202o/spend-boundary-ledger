@@ -1,10 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { categoryGroups, defaultMealTimes, groupForCategory, mealCategoryForTime, validMealTimes } from './categories.ts'
+import { categoryGroups, defaultMealTimes, groupForCategory, mealCategoryForTime, validMealTimes, quickCategories } from './categories.ts'
 import { normalizeLedger } from './store.ts'
 import type { Ledger } from './types'
 
 const ledger: Ledger = { monthlyBudget:4000, mealBudget:1500, mode:'fixed', transactions:[], incomes:[], wishes:[], expenses:[] }
+
+test('补充分类保留旧记录，置顶优先且近期分类不重复',()=>{
+  const saved = normalizeLedger({...ledger,transactions:[
+    {id:'old',title:'会员',amount:5,category:'订阅',categoryGroup:'日常',date:'2026-12-01'},
+    {id:'new',title:'会员',amount:9,category:'订阅',categoryGroup:'日常',date:'2026-12-02'},
+  ], pinnedCategories:[{group:'订阅与通信',category:'AI 工具'}]})
+  assert.deepEqual(quickCategories(saved),[{group:'订阅与通信',category:'AI 工具'},{group:'日常',category:'订阅'}])
+  assert.equal(saved.transactions[0].category,'订阅')
+  assert.deepEqual(normalizeLedger(saved).categoryGroups,saved.categoryGroups)
+})
 
 test('旧账本房租迁移为独立预算，不再新增固定支出', () => {
   const migrated = normalizeLedger(ledger)

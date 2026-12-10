@@ -16,3 +16,9 @@ test('日期、大类、小类筛选取交集，清空条件恢复全部',()=>{
   assert.equal(filterTransactions(items,{group:'夜宵',category:'午餐'}).length,0)
   assert.equal(filterTransactions(items,{}).length,4)
 })
+
+test('关键词匹配名称和备注，可与跨日范围和分类组合',()=>{
+  const records=[...items,{...items[0],id:'5',title:'AI 会员',note:'年度续费',category:'AI 工具',date:'2026-09-20'}]
+  assert.deepEqual(filterTransactions(records,{query:' ai  年度 ',to:'2026-09-20',category:'AI 工具'}).map(item=>item.id),['5'])
+  assert.deepEqual(filterTransactions(records,{query:'午餐',from:'2026-10-04',to:'2026-10-05'}).map(item=>item.id),['1','4'])
+})

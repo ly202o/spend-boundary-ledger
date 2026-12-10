@@ -1,4 +1,41 @@
-import type { CategoryGroup, Ledger, MealTimes } from './types'
+import type { CategoryChoice, CategoryGroup, Ledger, MealTimes } from './types'
+
+export function addCommonCategories(groups: CategoryGroup[]): CategoryGroup[] {
+  const extras: Record<string, string[]> = {
+    日常: ['服饰鞋帽', '清洁个护'],
+    饮食: ['酒水', '牛奶乳品', '饮用水'],
+    零食饮品: ['酒水', '牛奶乳品', '饮用水'],
+  }
+  const subscription = {name: '订阅与通信', icon: '📱', children: ['AI 工具', '软件云服务', '影音会员', '通信话费', '其他']}
+  return [
+    ...groups.map(group => {
+      const additions = group.name === subscription.name ? subscription.children : extras[group.name]
+      if (!additions) return group
+      const children = [...new Set([...group.children, ...additions])]
+      return {...group, children: children.includes('其他') ? [...children.filter(child => child !== '其他'), '其他'] : children}
+    }),
+    ...groups.some(group => group.name === subscription.name) ? [] : [subscription],
+  ]
+}
+
+export const sameCategory = (a: CategoryChoice, b: CategoryChoice) => a.group === b.group && a.category === b.category
+
+export function quickCategories(ledger: Ledger): CategoryChoice[] {
+  const groups = categoryGroups(ledger)
+  const result: CategoryChoice[] = []
+  const add = (choice: CategoryChoice) => {
+    if (groups.some(group => group.name === choice.group && group.children.includes(choice.category))
+      && !result.some(item => sameCategory(item, choice))) result.push(choice)
+  }
+  for (const choice of ledger.pinnedCategories ?? []) add(choice)
+  const recent = [...ledger.transactions].sort((a, b) => `${b.date} ${b.time ?? ''}`.localeCompare(`${a.date} ${a.time ?? ''}`))
+  const limit = result.length + 5
+  for (const item of recent) {
+    if (result.length >= limit) break
+    add({group: item.categoryGroup || groupForCategory(groups, item.category), category: item.category})
+  }
+  return result
+}
 
 export const defaultMealTimes: MealTimes = { breakfast: '00:00', lunch: '11:00', dinner: '17:00', supper: '22:00' }
 const minutes = (time: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN

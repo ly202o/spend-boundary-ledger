@@ -127,6 +127,19 @@ header{display:flex;align-items:center;justify-content:space-between;margin-bott
 .records-panel .line strong{font-size:20px;font-weight:650;letter-spacing:-.3px;white-space:nowrap}
 .swipe-shell.open-right>.swipe-content{transform:translateX(calc(var(--swipe-width) * -1))}
 .swipe-shell.open-left>.swipe-content{transform:translateX(var(--left-action-width))}
+.swipe-shell.dragging>.swipe-content{transform:translateX(var(--drag-offset));transition:none;cursor:grabbing}
+.swipe-shell.drag-right>.swipe-actions:not(.swipe-actions-left),
+.swipe-shell.drag-left>.swipe-actions-left{visibility:visible;opacity:1}
+.record-search{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,auto);gap:8px;padding:12px;margin-bottom:10px}
+.record-search :is(input,select){min-width:0;width:100%;font-size:16px}
+.entry-quick-categories{margin-top:10px;color:var(--muted)}
+.entry-quick-categories .entry-children{max-height:92px;overflow:auto}
+.entry-quick-categories button small{display:block;font-size:10px}
+.entry-category-tools{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.entry-category-tools button{font-size:12px;padding:6px 10px;min-height:34px}
+.subscription-row{width:100%;color:inherit;text-align:left;cursor:pointer;touch-action:pan-y}
+.subscription-row>span{min-width:0;overflow-wrap:anywhere}
+.subscription-row strong{white-space:nowrap}
 .swipe-shell.open-right>.swipe-content>*{border-radius:26px 0 0 26px}
 .swipe-shell.open-left>.swipe-content>*{border-radius:0 26px 26px 0}
 .records-panel .swipe-shell.open-right>.swipe-content{border-radius:26px 0 0 26px}

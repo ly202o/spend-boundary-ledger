@@ -15,6 +15,15 @@ test('完整备份保存多账本、分类图标、收入和显示偏好',()=>{
 })
 test('兼容旧版单账本备份',()=>assert.equal(readBackup({ledger:initialLedger}).ledger?.monthlyBudget,4000))
 
+test('订阅与置顶分类随备份恢复，拒绝损坏的订阅数据',()=>{
+  const subscription={id:'sub',name:'服务',plan:'',cycle:'custom',endDate:'',autoRenew:'unknown',transactionId:'expense'}
+  const ledger={...initialLedger,subscriptions:[subscription],pinnedCategories:[{group:'订阅与通信',category:'AI 工具'}]}
+  const restored=readBackup({ledger}).ledger
+  assert.deepEqual(restored?.subscriptions,ledger.subscriptions)
+  assert.deepEqual(restored?.pinnedCategories,ledger.pinnedCategories)
+  assert.throws(()=>readBackup({ledger:{...ledger,subscriptions:[{...subscription,autoRenew:true}]}}))
+})
+
 test('购物清单和回收站随完整备份恢复，旧愿望不被合并或覆盖',()=>{
  const item={id:'shop',title:'纸巾',quantity:2,unitPrice:12.5,purchased:false}
  const wish={id:'wish',title:'相机',amount:3000,intensity:8,source:'budget' as const}
