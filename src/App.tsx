@@ -605,7 +605,7 @@ function CategorySettings({ledger,update,onTrash}:{ledger:Ledger;update:(ledger:
 }
 function Page({title,action,onAction,children}:{title:string;action?:string;onAction?:()=>void;children:React.ReactNode}) { return <><div className="page-title"><h1>{title}</h1>{action&&<button className="primary" onClick={onAction}>{action}</button>}</div>{children}</> }
 function Empty({text}:{text:string}) { return <div className="empty"><Sparkles size={22}/><p>{text}</p></div> }
-function Modal({title,children,close,autoFocus=true}:{title:string;children:React.ReactNode;close:()=>void;autoFocus?:boolean}) {
+function Modal({title,children,close,autoFocus=true,className=''}:{title:string;children:React.ReactNode;close:()=>void;autoFocus?:boolean;className?:string}) {
   const ref = useRef<HTMLFormElement>(null)
   const closeRef = useRef(close)
   closeRef.current = close
@@ -626,7 +626,7 @@ function Modal({title,children,close,autoFocus=true}:{title:string;children:Reac
     document.addEventListener('keydown',key)
     return ()=>{document.body.style.overflow=overflow;document.removeEventListener('keydown',key);prior?.focus()}
   },[])
-  return createPortal(<div className="shade" onClick={e=>{if(e.target===e.currentTarget)close()}}><form ref={ref} role="dialog" aria-modal="true" aria-label={title} className="modal" onSubmit={e=>e.preventDefault()}><button type="button" aria-label="关闭弹窗" className="close" onClick={close}><X/></button><h2>{title}</h2>{children}</form></div>,document.body)
+  return createPortal(<div className="shade" onClick={e=>{if(e.target===e.currentTarget)close()}}><form ref={ref} role="dialog" aria-modal="true" aria-label={title} className={`modal ${className}`} onSubmit={e=>e.preventDefault()}><button type="button" aria-label="关闭弹窗" className="close" onClick={close}><X/></button><h2>{title}</h2>{children}</form></div>,document.body)
 }
 function TransactionForm({close,save,initial,groups,budgets,mealTimes,quick,pinned,onPin,onAddCategory}:{
   close:()=>void;save:(x:Transaction)=>void;initial?:Transaction;groups:CategoryGroup[];budgets:BudgetAllocation[];mealTimes?:MealTimes
@@ -675,18 +675,22 @@ function TransactionForm({close,save,initial,groups,budgets,mealTimes,quick,pinn
     save({...initial,id:initial?.id||uid(),title:title.trim()||category,amount:+amount,category,categoryGroup:group,diningKind:foodKind||undefined,date,time,note:note.trim()||undefined,source:foodKind==='meal'?'meal':initial?.source==='wish'||initial?.source==='fixed'?initial.source:'general',budgetId:foodKind?diningBudgetId(foodKind,budgets):(budgetId||undefined)})
     if(again){setAmount('');setTitle('');setNote('')}else if(!initial)close()
   }
-  return <Modal autoFocus={false} title={initial?'编辑账目':'记一笔'} close={close}>
-    <div className="quick-entry"><small>支出金额</small><div><span>¥</span>{manual?<input autoFocus inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.00"/>:<output aria-label="支出金额">{amount||'0.00'}</output>}</div><button type="button" className="keyboard-mode" onClick={()=>setManual(!manual)}>{manual?'使用数字键盘':'使用输入法修改'}</button></div>
-    <div className="entry-categories"><div className="entry-groups">{groups.map(item=><button type="button" key={item.name} className={group===item.name?'active':''} onClick={()=>chooseGroup(item.name)}>{item.icon} {item.name}</button>)}</div><div className="entry-children">{activeGroup.children.map(child=><button type="button" key={child} className={category===child?'active':''} onClick={()=>{setCategory(child);setTouched(true)}}>{childIcon(activeGroup,child)} {child}</button>)}</div></div>
-    {quick.length>0&&<div className="entry-quick-categories"><small>常用与最近</small><div className="entry-children">{quick.map(choice=><button type="button" key={JSON.stringify(choice)} className={sameCategory(choice,{group,category})?'active':''} onClick={()=>chooseCategory(choice)}>{choice.category}<small>{choice.group}</small></button>)}</div></div>}
-    <div className="entry-category-tools">
-      <button type="button" aria-pressed={isPinned} disabled={!activeGroup.children.includes(category)} onClick={()=>onPin({group,category})}>{isPinned?'取消置顶':'置顶当前分类'}</button>
-      <button type="button" onClick={()=>setAddingCategory(!addingCategory)}>{addingCategory?'取消新增':'＋ 新增小类'}</button>
+  return <Modal className="transaction-modal" autoFocus={false} title={initial?'编辑账目':'记一笔'} close={close}>
+    <div className="transaction-amount">
+      <div className="quick-entry"><small>支出金额</small><div><span>¥</span>{manual?<input autoFocus inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.00"/>:<output aria-label="支出金额">{amount||'0.00'}</output>}</div><button type="button" className="keyboard-mode" onClick={()=>setManual(!manual)}>{manual?'使用数字键盘':'使用输入法修改'}</button></div>
+      {!manual&&<div className="entry-keypad" aria-label="记账数字键盘">{['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(value=><button type="button" aria-label={value==='⌫'?'退格':value} key={value} onClick={()=>key(value)}>{value}</button>)}</div>}
     </div>
-    {addingCategory&&<div className="category-add"><input aria-label="小类名称" placeholder={activeGroup.name+'的小类名称'} maxLength={20} value={categoryName} onChange={event=>setCategoryName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();finishAddingCategory()}}}/><button type="button" disabled={!categoryName.trim()} onClick={finishAddingCategory}>添加</button></div>}
-    <small className="entry-budget-note">{foodKind?'计入'+(budgets.find(item=>item.kind===foodKind)?.name||group)+'预算':'计入剩余预算或指定预算'}</small>
-    <details className="entry-details"><summary>{date} {time} · 名称与备注</summary><div><label>名称（可选）<input value={title} onChange={event=>setTitle(event.target.value)} placeholder={'默认：'+category}/></label><div className="date-time-fields"><label>日期<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label><label>时间<input type="time" value={time} onChange={event=>chooseTime(event.target.value)}/></label></div><label>备注<textarea value={note} onChange={event=>setNote(event.target.value)} maxLength={120}/></label>{!foodKind&&<label>支付预算<select value={budgetId} onChange={event=>setBudgetId(event.target.value)}><option value="">剩余预算</option>{budgets.filter(item=>item.kind!=='meal').map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}</div></details>
-    {!manual&&<div className="entry-keypad" aria-label="记账数字键盘">{['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(value=><button type="button" aria-label={value==='⌫'?'退格':value} key={value} onClick={()=>key(value)}>{value}</button>)}</div>}
+    <div className="transaction-fields" role="region" aria-label="分类与账目详情" tabIndex={0}>
+      <div className="entry-categories"><div className="entry-groups">{groups.map(item=><button type="button" key={item.name} className={group===item.name?'active':''} onClick={()=>chooseGroup(item.name)}>{item.icon} {item.name}</button>)}</div><div className="entry-children">{activeGroup.children.map(child=><button type="button" key={child} className={category===child?'active':''} onClick={()=>{setCategory(child);setTouched(true)}}>{childIcon(activeGroup,child)} {child}</button>)}</div></div>
+      {quick.length>0&&<div className="entry-quick-categories"><small>常用与最近</small><div className="entry-children">{quick.map(choice=><button type="button" key={JSON.stringify(choice)} className={sameCategory(choice,{group,category})?'active':''} onClick={()=>chooseCategory(choice)}>{choice.category}<small>{choice.group}</small></button>)}</div></div>}
+      <div className="entry-category-tools">
+        <button type="button" aria-pressed={isPinned} disabled={!activeGroup.children.includes(category)} onClick={()=>onPin({group,category})}>{isPinned?'取消置顶':'置顶当前分类'}</button>
+        <button type="button" onClick={()=>setAddingCategory(!addingCategory)}>{addingCategory?'取消新增':'＋ 新增小类'}</button>
+      </div>
+      {addingCategory&&<div className="category-add"><input aria-label="小类名称" placeholder={activeGroup.name+'的小类名称'} maxLength={20} value={categoryName} onChange={event=>setCategoryName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();finishAddingCategory()}}}/><button type="button" disabled={!categoryName.trim()} onClick={finishAddingCategory}>添加</button></div>}
+      <small className="entry-budget-note">{foodKind?'计入'+(budgets.find(item=>item.kind===foodKind)?.name||group)+'预算':'计入剩余预算或指定预算'}</small>
+      <details className="entry-details"><summary>{date} {time} · 名称与备注</summary><div><label>名称（可选）<input value={title} onChange={event=>setTitle(event.target.value)} placeholder={'默认：'+category}/></label><div className="date-time-fields"><label>日期<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label><label>时间<input type="time" value={time} onChange={event=>chooseTime(event.target.value)}/></label></div><label>备注<textarea value={note} onChange={event=>setNote(event.target.value)} maxLength={120}/></label>{!foodKind&&<label>支付预算<select value={budgetId} onChange={event=>setBudgetId(event.target.value)}><option value="">剩余预算</option>{budgets.filter(item=>item.kind!=='meal').map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}</div></details>
+    </div>
     <div className="entry-actions">{!initial&&<button type="button" disabled={!validAmount(amount)} onClick={()=>submit(true)}>再记一笔</button>}<button type="button" className="submit" disabled={!validAmount(amount)||!date||!time} onClick={()=>submit()}>{initial?'保存修改':'保存'}</button></div>
   </Modal>
 }
