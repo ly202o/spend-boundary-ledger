@@ -430,7 +430,7 @@ function SwipeActions({children,actions,actionCount=1,className='',leftActions,l
   const shell = useRef<HTMLDivElement>(null)
   const [open,setOpen] = useState<'left'|'right'|null>(null)
   const [offset,setOffset] = useState<number|null>(null)
-  const touch = useRef<{id:number;x:number;y:number;dragging:boolean}|null>(null)
+  const pointer = useRef<{id:number;x:number;y:number;dragging:boolean}|null>(null)
   const suppressClick = useRef(0)
   const rightWidth = actionCount * 72
   const leftWidth = (leftActionCount || actionCount) * 72
@@ -459,47 +459,87 @@ function SwipeActions({children,actions,actionCount=1,className='',leftActions,l
     }
   },[open])
 
-  const finish = (event:React.PointerEvent<HTMLDivElement>, cancelled=false) => {
-    const gesture=touch.current
-    if(gesture?.id!==event.pointerId)return
-    touch.current=null
+  const start = (id:number,x:number,y:number,target:EventTarget|null) => {
+    if(!(target instanceof Element)||target.closest('.swipe-shell')!==shell.current)return
+    suppressClick.current=0
+    if(target.closest('.swipe-actions,input,textarea,select'))return
+    pointer.current={id,x,y,dragging:false}
+  }
+  const move = (id:number,x:number,y:number) => {
+    const gesture=pointer.current
+    if(gesture?.id!==id)return false
+    const dx=x-gesture.x,dy=y-gesture.y
+    if(!gesture.dragging){
+      if(Math.abs(dy)>8&&Math.abs(dy)>Math.abs(dx)){pointer.current=null;return false}
+      if(Math.abs(dx)<8||Math.abs(dx)<=Math.abs(dy))return false
+      gesture.dragging=true
+    }
+    const min=open==='left'?0:-rightWidth
+    const max=open==='right'?0:leftWidth
+    setOffset(Math.max(min,Math.min(max,base+dx)))
+    return true
+  }
+  const finish = (id:number,x:number,cancelled=false) => {
+    const gesture=pointer.current
+    if(gesture?.id!==id)return
+    pointer.current=null
     setOffset(null)
     if(!gesture.dragging)return
     suppressClick.current=performance.now()+350
     if(cancelled)return
-    const dx=event.clientX-gesture.x
+    const dx=x-gesture.x
     if(Math.abs(dx)<35)return
     const direction=dx>0?'left':'right'
     setMenu(open && open!==direction?null:direction)
   }
+
+  // Cancel native scrolling only after a touch has committed to a horizontal drag.
+  const touchHandlers=useRef({start,move,finish})
+  touchHandlers.current={start,move,finish}
+  useEffect(()=>{
+    const node=shell.current
+    if(!node)return
+    const touchStart=(event:TouchEvent)=>{
+      const touch=event.changedTouches[0]
+      if(event.touches.length===1&&touch)touchHandlers.current.start(touch.identifier,touch.clientX,touch.clientY,event.target)
+    }
+    const touchMove=(event:TouchEvent)=>{
+      if(event.touches.length!==1)return
+      const touch=event.touches[0]
+      if(touch&&touchHandlers.current.move(touch.identifier,touch.clientX,touch.clientY)&&event.cancelable)event.preventDefault()
+    }
+    const touchEnd=(event:TouchEvent)=>{
+      for(const touch of Array.from(event.changedTouches)){
+        touchHandlers.current.finish(touch.identifier,touch.clientX,event.type==='touchcancel')
+      }
+    }
+    node.addEventListener('touchstart',touchStart,{passive:true})
+    node.addEventListener('touchmove',touchMove,{passive:false})
+    node.addEventListener('touchend',touchEnd)
+    node.addEventListener('touchcancel',touchEnd)
+    return ()=>{
+      node.removeEventListener('touchstart',touchStart)
+      node.removeEventListener('touchmove',touchMove)
+      node.removeEventListener('touchend',touchEnd)
+      node.removeEventListener('touchcancel',touchEnd)
+    }
+  },[])
   const shown = offset ?? base
   return <div ref={shell} className={`swipe-shell ${open?`open open-${open}`:''} ${offset!==null?`dragging drag-${shown>0?'left':'right'}`:''} ${className}`}
     style={{'--action-width':`${rightWidth}px`,'--swipe-width':`${rightWidth}px`,'--left-action-width':`${leftWidth}px`,
       '--drag-offset':`${shown}px`} as React.CSSProperties}
     onPointerDown={event=>{
-      const target=event.target as HTMLElement
-      if(!event.isPrimary||event.button!==0||target.closest('.swipe-shell')!==event.currentTarget||target.closest('.swipe-actions,input,textarea,select'))return
-      suppressClick.current=0
-      touch.current={id:event.pointerId,x:event.clientX,y:event.clientY,dragging:false}
+      if(event.pointerType!=='touch'&&event.isPrimary&&event.button===0)start(event.pointerId,event.clientX,event.clientY,event.target)
     }}
     onPointerMove={event=>{
-      const gesture=touch.current
-      if(gesture?.id!==event.pointerId)return
-      const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y
-      if(!gesture.dragging){
-        if(Math.abs(dy)>8&&Math.abs(dy)>Math.abs(dx)){touch.current=null;return}
-        if(Math.abs(dx)<8||Math.abs(dx)<=Math.abs(dy))return
-        gesture.dragging=true
+      if(event.pointerType!=='touch'&&move(event.pointerId,event.clientX,event.clientY)&&!event.currentTarget.hasPointerCapture(event.pointerId)){
         event.currentTarget.setPointerCapture(event.pointerId)
       }
-      const min=open==='left'?0:-rightWidth
-      const max=open==='right'?0:leftWidth
-      setOffset(Math.max(min,Math.min(max,base+dx)))
     }}
-    onPointerLeave={()=>{if(!touch.current?.dragging)touch.current=null}}
-    onPointerUp={event=>finish(event)}
-    onPointerCancel={event=>finish(event,true)}
-    onLostPointerCapture={event=>finish(event,true)}
+    onPointerLeave={event=>{if(event.pointerType!=='touch'&&!pointer.current?.dragging)pointer.current=null}}
+    onPointerUp={event=>{if(event.pointerType!=='touch')finish(event.pointerId,event.clientX)}}
+    onPointerCancel={event=>{if(event.pointerType!=='touch')finish(event.pointerId,event.clientX,true)}}
+    onLostPointerCapture={event=>{if(event.pointerType!=='touch')finish(event.pointerId,event.clientX,true)}}
     onClickCapture={event=>{
       if(performance.now()<suppressClick.current){event.preventDefault();event.stopPropagation();suppressClick.current=0}
     }}>

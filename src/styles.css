@@ -117,7 +117,7 @@ header{display:flex;align-items:center;justify-content:space-between;margin-bott
 .line small,.wish small,.expense small{display:block;font-size:12px;color:var(--muted);margin-top:7px}
 .line strong{font-size:16px;font-weight:600}
 .records-panel{display:grid;gap:12px}
-.swipe-shell{position:relative;overflow:hidden}
+.swipe-shell{position:relative;overflow:hidden;touch-action:pan-y}
 .swipe-content{position:relative;z-index:1;transition:transform .22s cubic-bezier(.22,.75,.25,1);touch-action:pan-y;user-select:none}
 .records-panel .swipe-content{background:#fff;border:1px solid white;border-radius:26px;box-shadow:var(--shadow)}
 .records-panel .swipe-content .line{min-height:78px;border-top:0;padding:19px 22px;gap:16px}
