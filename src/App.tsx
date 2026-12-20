@@ -7,6 +7,7 @@ import BudgetPoolEditor from './BudgetPoolEditor'
 import { budgetPool } from './pools'
 import ChartPatterns, { type FoodPattern } from './ChartPatterns'
 import { restSettings } from './rest'
+import { expenseWorkMinutes, formatWorkMinutes, monthlyWorkMinutes, workCostSettings } from './work-cost'
 import { shoppingSummary } from './shopping'
 import AppUpdate from './AppUpdate'
 import { RestCard, RestEditor, type RestPart } from './RestCard'
@@ -25,6 +26,13 @@ import { chartStyles, defaultChartColors, defaultChartThresholds, spendingTone, 
 
 const defaultDisplay:DisplayPreferences={groupThousands:false,font:'system'}
 const DisplayContext=createContext(defaultDisplay)
+const WorkCostContext=createContext<ReturnType<typeof workCostSettings> | null>(null)
+function WorkCost({amount,date,className=''}:{amount:number;date:string;className?:string}) {
+  const settings=useContext(WorkCostContext)
+  if(!settings||!Number.isFinite(amount)||amount<0||(!className&&amount===0))return null
+  const minutes=expenseWorkMinutes(amount,date,settings.salary,settings.schedule)
+  return minutes===null?null:<small className={`work-cost ${className}`}>相当于工作 {formatWorkMinutes(minutes)}</small>
+}
 const yuan = (n: number, groupThousands=false) => `${n < 0 ? '−' : ''}¥${Math.abs(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping:groupThousands })}`
 function Money({value,currency=true}:{value:number;currency?:boolean}) {
   const {groupThousands}=useContext(DisplayContext)
@@ -152,7 +160,7 @@ export default function App() {
   const monthLabel=`${selectedMonth.slice(0,4)} 年 ${Number(selectedMonth.slice(5,7))} 月`
   const accountRange=billingRange(selectedMonth,ledger.billingStartDay)
   const monthTransactions=ledger.transactions.filter(item=>item.date>=accountRange.startKey&&item.date<=accountRange.endKey)
-  return <DisplayContext.Provider value={display}><main className={`app font-${display.font}`}>
+  return <DisplayContext.Provider value={display}><WorkCostContext.Provider value={workCostSettings(ledger)}><main className={`app font-${display.font}`}>
     <header><div className="brand"><WalletCards size={21}/><span>消费边界</span></div><div className="header-actions"><MonthPicker selectedMonth={selectedMonth} label={monthLabel} startDay={ledger.billingStartDay||17} onChange={setSelectedMonth}/></div></header>
     <div className="active-book-label">当前账本 · {activeBook.name}</div>
     <section className="content">
@@ -202,7 +210,7 @@ export default function App() {
       <div><span>从剩余预算扣除的支出</span><b>− <Money value={stats.otherSpent}/></b></div>
       <div className="calculation-total"><span>弹性余额</span><b><Money value={stats.available}/></b></div>
     </div><p className="calculation-help">月生活预算减去各项预留后得到剩余预算，再扣除本账期从剩余预算支付的支出。收入和未购买的愿望不参与这一数字。</p></Modal>}
-  </main></DisplayContext.Provider>
+  </main></WorkCostContext.Provider></DisplayContext.Provider>
 }
 
 function MonthPicker({selectedMonth,label,startDay,onChange}:{selectedMonth:string;label:string;startDay:number;onChange:(month:string)=>void}) {
@@ -260,7 +268,7 @@ function CashflowPage({ledger,selectedMonth,onAddIncome,onSaveOffLedgerExpense,o
     <div className="income-totals"><section className="panel income-total-card"><small>本账本 · 总收入</small><strong><Money value={incomeTotal}/></strong></section><section className="panel income-total-card expense-total-card"><small>本账本 · 总支出</small><strong><Money value={expenseTotal}/></strong><small className="expense-total-breakdown">日常账目 <Money value={regularExpenseTotal}/> · 账外估算 <Money value={offLedgerExpenseTotal}/></small></section><section className={`panel income-total-card remaining-total-card${remaining<0?' is-negative':''}`}><small>本账本 · 收支结余</small><strong><Money value={remaining}/></strong></section></div>
     <div className="cashflow-counts"><span>按账期查看记录</span><span>{range.startKey} — {range.endKey}</span></div>
     <section className="cashflow-section"><div className="cashflow-section-title"><h2>收入记录</h2><small>{incomes.length} 笔</small></div><div className="records-panel cashflow-records">{incomes.length?incomes.map(item=><SwipeActions key={item.id} actionCount={2} actions={<><button className="swipe-edit" onClick={()=>onEditIncome(item)}><Pencil size={17}/><span>编辑</span></button><button className="swipe-delete" onClick={()=>onDeleteIncome(item)}><Trash2 size={18}/><span>删除</span></button></>}><div className="panel line income-row cashflow-row cashflow-income"><div><b>{item.title}</b><small><span className="cashflow-kind">收入</span>{item.category||'工资'} · {displayDateTime(item.date,item.time)}</small></div><strong>+<Money value={item.amount}/></strong></div></SwipeActions>):<div className="panel cashflow-empty"><Empty text="本账期还没有收入记录。"/></div>}</div></section>
-    <section className="cashflow-section"><div className="cashflow-section-title"><div><h2>账外估算支出</h2><small>独立于日常账目，不计入预算与支出图表</small></div><small>{offLedgerExpenses.length} 笔</small></div><div className="records-panel cashflow-records">{offLedgerExpenses.length?offLedgerExpenses.map(item=><SwipeActions key={item.id} actionCount={2} actions={<><button className="swipe-edit" onClick={()=>setExpenseDraft(item)}><Pencil size={17}/><span>编辑</span></button><button className="swipe-delete" onClick={()=>onDeleteOffLedgerExpense(item)}><Trash2 size={18}/><span>删除</span></button></>}><div className="panel line income-row cashflow-row cashflow-expense"><div><b>{item.title}</b><small><span className="cashflow-kind">账外 · {item.category||'其他'}</span>{item.endDate&&item.endDate!==item.date?`${item.date} 至 ${item.endDate} · 估算期间`:item.date}{item.note?` · ${item.note}`:''}</small></div><strong>−<Money value={item.amount}/></strong></div></SwipeActions>):<div className="panel cashflow-empty"><Empty text="没有账外估算支出。"/></div>}</div></section>
+    <section className="cashflow-section"><div className="cashflow-section-title"><div><h2>账外估算支出</h2><small>独立于日常账目，不计入预算与支出图表</small></div><small>{offLedgerExpenses.length} 笔</small></div><div className="records-panel cashflow-records">{offLedgerExpenses.length?offLedgerExpenses.map(item=><SwipeActions key={item.id} actionCount={2} actions={<><button className="swipe-edit" onClick={()=>setExpenseDraft(item)}><Pencil size={17}/><span>编辑</span></button><button className="swipe-delete" onClick={()=>onDeleteOffLedgerExpense(item)}><Trash2 size={18}/><span>删除</span></button></>}><div className="panel line income-row cashflow-row cashflow-expense"><div><b>{item.title}</b><small><span className="cashflow-kind">账外 · {item.category||'其他'}</span>{item.endDate&&item.endDate!==item.date?`${item.date} 至 ${item.endDate} · 估算期间`:item.date}{item.note?` · ${item.note}`:''}</small></div><div className="expense-value"><strong>−<Money value={item.amount}/></strong><WorkCost amount={item.amount} date={item.date}/></div></div></SwipeActions>):<div className="panel cashflow-empty"><Empty text="没有账外估算支出。"/></div>}</div></section>
     {expenseDraft!==false&&<OffLedgerExpenseForm initial={expenseDraft||undefined} categories={['其他',...categoryGroups(ledger).flatMap(group=>[group.name,...group.children])]} close={()=>setExpenseDraft(false)} save={item=>{onSaveOffLedgerExpense(item);setExpenseDraft(false)}}/>}
   </>
 }
@@ -359,7 +367,7 @@ function SwipeRecord({item,onDelete,onEdit,onSubscription}:{item:Transaction;onD
   const actions = <><button className="swipe-edit" aria-label={`编辑 ${item.title}`} onClick={onEdit}><Pencil size={18}/><span>编辑</span></button><button className="swipe-pay" onClick={onSubscription}><CalendarDays size={18}/><span>订阅</span></button><button className="swipe-delete" aria-label={`删除 ${item.title}`} onClick={onDelete}><Trash2 size={19}/><span>删除</span></button></>
   return <SwipeActions actionCount={3} actions={actions}>
     <div className="line">
-      <div><b>{item.title}</b><small>{item.categoryGroup?`${item.categoryGroup} / `:''}{item.category} · {displayDateTime(item.date,item.time)}{item.budgetImpact === false ? ' · 自由基金' : ''}</small>{item.note&&<small className="record-note">{item.note}</small>}</div><strong><Money value={-item.amount}/></strong>
+      <div><b>{item.title}</b><small>{item.categoryGroup?`${item.categoryGroup} / `:''}{item.category} · {displayDateTime(item.date,item.time)}{item.budgetImpact === false ? ' · 自由基金' : ''}</small>{item.note&&<small className="record-note">{item.note}</small>}</div><div className="expense-value"><strong><Money value={-item.amount}/></strong><WorkCost amount={item.amount} date={item.date}/></div>
     </div>
   </SwipeActions>
 }
@@ -552,6 +560,7 @@ function SettingsPage({workspace,onRestoreWorkspace,ledger,update,onReset,onExpo
   const [confirmingReset,setConfirmingReset] = useState(false)
   const display=ledger.display||defaultDisplay
   return <Page title="偏好与数据"><div className="panel settings">
+    <WorkCostSettings ledger={ledger} update={update}/>
     <section className="display-card"><b>显示设置</b><label className="switch-row"><span>金额使用千位分隔符<small>{display.groupThousands?'显示为 1,000.00':'显示为 1000.00'}</small></span><input type="checkbox" checked={display.groupThousands} onChange={e=>update({...ledger,display:{...display,groupThousands:e.target.checked}})}/></label><label>界面字体<select value={display.font} onChange={e=>update({...ledger,display:{...display,font:e.target.value as DisplayPreferences['font']}})}><option value="system">系统默认</option><option value="rounded">圆润字体</option><option value="serif">宋体</option></select></label></section>
     <ChartPatterns pattern={ledger.foodPattern} split={ledger.splitFoodAmounts} onChange={(foodPattern,splitFoodAmounts)=>update({...ledger,foodPattern,splitFoodAmounts})}/>
     <ChartThresholdSettings thresholds={ledger.chartThresholds} colors={ledger.chartColors} squareOpacity={ledger.chartSquareOpacity} onSave={chartThresholds=>update({...ledger,chartThresholds})} onSaveColors={chartColors=>update({...ledger,chartColors})} onSaveOpacity={chartSquareOpacity=>update({...ledger,chartSquareOpacity})}/>
@@ -559,6 +568,19 @@ function SettingsPage({workspace,onRestoreWorkspace,ledger,update,onReset,onExpo
     <section className="reset-card"><div><b>重置当前账本</b><small>只重置当前账本，其他账本不受影响。请先决定是否导出完整备份。</small></div>{confirmingReset?<div className="reset-confirm"><span>重置前要导出数据吗？</span><button type="button" onClick={()=>setConfirmingReset(false)}>取消</button><button type="button" onClick={()=>{onExportBackup();onReset();setConfirmingReset(false)}}>导出并重置</button><button type="button" className="danger" onClick={()=>{onReset();setConfirmingReset(false)}}>不导出，直接重置</button></div>:<button type="button" className="reset-button" onClick={()=>setConfirmingReset(true)}>重置数据</button>}{canUndoReset&&<button type="button" className="undo-reset" onClick={onUndoReset}><RotateCcw size={16}/>撤回刚才的重置</button>}</section>
     <p>数据仅保存在当前设备；需要跨设备使用时，请先导出再在另一设备导入。</p>
   </div></Page>
+}
+function WorkCostSettings({ledger,update}:{ledger:Ledger;update:(ledger:Ledger)=>void}) {
+  const {salary,schedule}=workCostSettings(ledger)
+  const [draft,setDraft]=useState(String(salary))
+  const monthly=monthlyWorkMinutes(today,schedule)
+  const valid=validAmount(draft)
+  return <section className="display-card">
+    <b>支出时间额度</b>
+    <label>每月到手工资（元）<input type="number" inputMode="decimal" min="0.01" step="0.01" value={draft} onChange={event=>setDraft(event.target.value)}/></label>
+    <small>按支出日期所在自然月的计划工作日及扣除午休后的工时折算。</small>
+    {monthly>0&&<small>本月计划工时 {formatWorkMinutes(monthly)} · 时薪 <Money value={salary*60/monthly}/></small>}
+    <button type="button" className="primary" disabled={!valid||Number(draft)===salary} onClick={()=>update({...ledger,display:{...(ledger.display??defaultDisplay),netSalary:Number(draft)}})}>保存工资</button>
+  </section>
 }
 function ChartThresholdSettings({thresholds,colors,squareOpacity,onSave,onSaveColors,onSaveOpacity}:{thresholds?:ChartThresholds;colors?:ChartColors;squareOpacity?:number;onSave:(value:ChartThresholds)=>void;onSaveColors:(value:ChartColors)=>void;onSaveOpacity:(value:number)=>void}) {
   const saved=thresholds&&validChartThresholds(thresholds)?thresholds:defaultChartThresholds
@@ -717,7 +739,7 @@ function TransactionForm({close,save,initial,groups,budgets,mealTimes,quick,pinn
   }
   return <Modal className="transaction-modal" autoFocus={false} title={initial?'编辑账目':'记一笔'} close={close}>
     <div className="transaction-amount">
-      <div className="quick-entry"><small>支出金额</small><div><span>¥</span>{manual?<input autoFocus inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.00"/>:<output aria-label="支出金额">{amount||'0.00'}</output>}</div><button type="button" className="keyboard-mode" onClick={()=>setManual(!manual)}>{manual?'使用数字键盘':'使用输入法修改'}</button></div>
+      <div className="quick-entry"><small>支出金额</small><div><span>¥</span>{manual?<input autoFocus inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.00"/>:<output aria-label="支出金额">{amount||'0.00'}</output>}</div><button type="button" className="keyboard-mode" onClick={()=>setManual(!manual)}>{manual?'使用数字键盘':'使用输入法修改'}</button><WorkCost className="entry-work-cost" amount={Number(amount)} date={date}/></div>
       {!manual&&<div className="entry-keypad" aria-label="记账数字键盘">{['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(value=><button type="button" aria-label={value==='⌫'?'退格':value} key={value} onClick={()=>key(value)}>{value}</button>)}</div>}
     </div>
     <div className="transaction-fields" role="region" aria-label="分类与账目详情" tabIndex={0}>
@@ -787,6 +809,6 @@ function OffLedgerExpenseForm({close,save,initial,categories}:{close:()=>void;sa
   const [endDate,setEndDate]=useState(initial?.endDate||initial?.date||dateKey(new Date()))
   const [note,setNote]=useState(initial?.note||'')
   const valid=validAmount(amount)&&!!date&&!!endDate&&endDate>=date
-  return <Modal autoFocus={false} title={initial?'编辑账外估算支出':'记账外支出'} close={close}><div className="quick-entry"><small>这笔期间的合计金额</small><div><span>¥</span><input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.00"/></div></div><p className="off-ledger-help">用于补记大额支出，或几天合计的估算金额。会单独统计，不会生成日常账目，也不影响预算和支出图表。</p><label>分类<select value={category} onChange={event=>setCategory(event.target.value)}>{[...new Set(categories)].map(name=><option key={name} value={name}>{name}</option>)}</select></label><label>名称（可选）<input value={title} onChange={event=>setTitle(event.target.value)} placeholder="默认：其他支出"/></label><div className="date-time-fields"><label>大致开始日期<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label><label>大致结束日期<input type="date" min={date} value={endDate} onChange={event=>setEndDate(event.target.value)}/></label></div><label>备注（可选）<textarea value={note} maxLength={160} onChange={event=>setNote(event.target.value)} placeholder="例如：国庆期间的额外开销"/></label>{endDate<date&&<small role="alert" className="meal-time-error">结束日期不能早于开始日期。</small>}<button type="button" className="submit" disabled={!valid} onClick={()=>{save({id:initial?.id||uid(),title:title.trim()||'其他支出',amount:+amount,category,date,...(endDate!==date?{endDate}:{}),note:note.trim()||undefined});close()}}>{initial?'保存修改':'保存账外支出'}</button></Modal>
+  return <Modal autoFocus={false} title={initial?'编辑账外估算支出':'记账外支出'} close={close}><div className="quick-entry"><small>这笔期间的合计金额</small><div><span>¥</span><input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.00"/></div><WorkCost amount={Number(amount)} date={date}/></div><p className="off-ledger-help">用于补记大额支出，或几天合计的估算金额。会单独统计，不会生成日常账目，也不影响预算和支出图表。</p><label>分类<select value={category} onChange={event=>setCategory(event.target.value)}>{[...new Set(categories)].map(name=><option key={name} value={name}>{name}</option>)}</select></label><label>名称（可选）<input value={title} onChange={event=>setTitle(event.target.value)} placeholder="默认：其他支出"/></label><div className="date-time-fields"><label>大致开始日期<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label><label>大致结束日期<input type="date" min={date} value={endDate} onChange={event=>setEndDate(event.target.value)}/></label></div><label>备注（可选）<textarea value={note} maxLength={160} onChange={event=>setNote(event.target.value)} placeholder="例如：国庆期间的额外开销"/></label>{endDate<date&&<small role="alert" className="meal-time-error">结束日期不能早于开始日期。</small>}<button type="button" className="submit" disabled={!valid} onClick={()=>{save({id:initial?.id||uid(),title:title.trim()||'其他支出',amount:+amount,category,date,...(endDate!==date?{endDate}:{}),note:note.trim()||undefined});close()}}>{initial?'保存修改':'保存账外支出'}</button></Modal>
 }
 function WishForm({close,add,initial}:{close:()=>void;add:(x:Wish)=>void;initial?:Wish}) { const [title,setTitle]=useState(initial?.title||'');const [amount,setAmount]=useState(initial?String(initial.amount):'');const [intensity,setIntensity]=useState(initial?.intensity||5);const [source,setSource]=useState<Wish['source']>(initial?.source||'budget');return <Modal title={initial?'编辑愿望':'添加愿望'} close={close}><label>想买什么<input autoFocus value={title} onChange={e=>setTitle(e.target.value)} /></label><label>预计价格<input type="number" value={amount} onChange={e=>setAmount(e.target.value)} /></label><label>愿望强度：<b>{intensity}/10</b><input type="range" min="1" max="10" value={intensity} onChange={e=>setIntensity(+e.target.value)}/></label><label>资金来源<select value={source} onChange={e=>setSource(e.target.value as Wish['source'])}><option value="budget">本月可支配额度</option><option value="freedom">自由基金</option><option value="undecided">暂未决定</option></select></label><button type="button" className="submit" disabled={!title.trim() || !validAmount(amount)} onClick={()=>{if(title.trim()&&validAmount(amount)){add({id:initial?.id||uid(),title,amount:+amount,intensity,source});close()}}}>{initial?'保存愿望':'加入愿望清单'}</button></Modal>}

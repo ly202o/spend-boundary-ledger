@@ -300,6 +300,9 @@ header{margin-bottom:30px}
   padding: 8px 12px;
 }
 .transaction-amount .quick-entry > small { grid-column: 1 / -1; }
+.transaction-amount .quick-entry .entry-work-cost { color: var(--muted); min-height: 14px; line-height: 1.2; }
+.expense-value { text-align: right; flex-shrink: 0; }
+.expense-value .work-cost { font-size: 11px; margin-top: 4px; font-weight: 400; }
 .transaction-amount .quick-entry output {
   font-size: clamp(24px, 8vw, 36px);
   line-height: 1.15;

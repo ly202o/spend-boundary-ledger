@@ -15,6 +15,8 @@ const validSubscriptions=(value:unknown)=>optionalList(value,item=>
   && ['unknown','on','off'].includes(String(item.autoRenew))
   && (item.transactionId===undefined||typeof item.transactionId==='string'))
 function validLedger(value:unknown):value is Ledger {
+  if(object(value)&&object(value.display)&&value.display.netSalary!==undefined&&
+    (typeof value.display.netSalary!=='number'||!Number.isFinite(value.display.netSalary)||value.display.netSalary<=0))return false
   if(!object(value)||!validSubscriptions(value.subscriptions)
     ||!optionalList(value.pinnedCategories,item=>typeof item.group==='string'&&typeof item.category==='string'))return false
   return object(value)&&validPools(value)&&typeof value.monthlyBudget==='number'&&Number.isFinite(value.monthlyBudget)&&typeof value.mealBudget==='number'&&Number.isFinite(value.mealBudget)&&records(value.transactions,true)&&records(value.wishes)&&(value.shoppingItems===undefined||validShoppingItems(value.shoppingItems))&&records(value.expenses)&&(value.incomes===undefined||records(value.incomes,true))&&validOffLedgerExpenses(value.offLedgerExpenses)
