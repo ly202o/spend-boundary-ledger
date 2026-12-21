@@ -43,8 +43,10 @@ nav .nav-add{background:linear-gradient(145deg,#8175fc,#5042c9);box-shadow:0 6px
 .app .swipe-shell:is(.open-left,.open-right)>.swipe-content,.app .swipe-shell.dragging>.swipe-content{border-radius:0}
 .app .custom-home{gap:14px;margin:0}
 .balance{cursor:pointer;background:var(--surface)}
-.balance-sky{position:relative;isolation:isolate;background:#393577;color:white;overflow:hidden}
-.dusk{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.balance-sky{position:relative;isolation:isolate;background:#302e70;color:white;overflow:hidden}
+.dusk{position:absolute;inset:0 0 0 auto;width:100%;height:100%;z-index:-1}
+.balance.compact .dusk{max-width:390px}
+.balance.compact .balance-sky::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#302e70 max(0px,100% - 390px),transparent max(18%,100% - 300px))}
 .sky-copy{padding:22px 21px;display:grid;gap:8px}
 .sky-copy>span{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:550}
 .sky-copy strong{line-height:1.15;letter-spacing:-1.1px;font-weight:650}

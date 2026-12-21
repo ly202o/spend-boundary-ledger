@@ -4,7 +4,7 @@ import { useId } from 'react'
 export function Dusk(){
   const id=useId().replace(/:/g,'')
   const paint=(name:string)=>'url(#'+id+name+')'
-  return <svg className="dusk" viewBox="0 0 420 180" preserveAspectRatio="none" aria-hidden="true">
+  return <svg className="dusk" viewBox="0 0 420 180" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
     <defs>
       <radialGradient id={id+'light'} cx=".79" cy=".53" r=".69">
         <stop stopColor="#ffbf93"/><stop offset=".26" stopColor="#df96ab"/><stop offset=".6" stopColor="#776cc4"/><stop offset="1" stopColor="#48438d"/>
@@ -17,8 +17,8 @@ export function Dusk(){
     <g fill="#fff5dd">{[[205,20],[261,39],[370,18],[406,49],[304,27],[228,67],[393,28],[175,51],[167,12],[245,22],[334,15]].map(([x,y],i)=><circle key={x} cx={x} cy={y} r={i%3===0?1.15:.7}/>)}
       <path d="M282 17l1 5 4 1-4 1-1 5-1-5-4-1 4-1zM383 46l.9 3 3 .9-3 .9-.9 3-.9-3-3-.9 3-.9z"/>
     </g>
-    <ellipse cx="330" cy="84" rx="37" ry="38" fill="#ffdfae" opacity=".23"/>
-    <ellipse cx="330" cy="84" rx="29" ry="30" fill="#fff1c7"/>
+    <circle cx="330" cy="84" r="37" fill="#ffdfae" opacity=".23"/>
+    <circle cx="330" cy="84" r="29" fill="#fff1c7"/>
     <path fill="#bc81ab" d="M100 114L232 91 259 96 298 81 344 104 385 72 420 82V180H100Z"/>
     <path fill="#896eb1" d="M55 90Q122 73 177 90T247 95L281 104 309 97 335 108 383 87 420 91V180H55Z"/>
     <path fill="#655da4" d="M0 89L86 71 203 106 242 93 276 111 314 118 365 105 420 75V180H0Z"/>
