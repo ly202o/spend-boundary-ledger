@@ -31,10 +31,11 @@ export function UpdateNotice(){
   })
   if(!visible)return null
   return <aside className="update-notice">
-    <div><strong>已更新至 v{appVersion}</strong><button type="button" onClick={()=>{
+    <div><details><summary>v{appVersion} · 查看本次更新</summary>
+      {versionNotes(changelog,appVersion).map(item=><p key={item}>{item}</p>)}
+    </details><button type="button" onClick={()=>{
       setVisible(false)
       try{localStorage.setItem(seenKey,appVersion)}catch{ /* Storage unavailable */ }
     }}>知道了</button></div>
-    {versionNotes(changelog,appVersion).map(item=><p key={item}>{item}</p>)}
   </aside>
 }

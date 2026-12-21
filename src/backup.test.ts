@@ -53,3 +53,9 @@ test('无效备份与重复账本标识被拒绝',()=>{
   assert.throws(()=>readBackup({ledger:{...initialLedger,transactions:[{id:'bad',amount:'123'}]}}))
   assert.throws(()=>readBackup({workspace:{version:1,books:[{id:'a',name:'一',ledger:initialLedger},{id:'a',name:'二',ledger:initialLedger}],trash:[]}}))
 })
+
+test('外观随完整账本恢复，旧版无外观的账本仍可读取',()=>{
+  const display={font:'system',groupThousands:false,theme:'dark'}
+  assert.equal(readBackup({ledger:{...initialLedger,display}}).ledger?.display?.theme,'dark')
+  assert.equal(readBackup({ledger:initialLedger}).ledger?.display?.theme,undefined)
+})
