@@ -356,3 +356,8 @@ header{margin-bottom:30px}
 @media(max-width:640px){.meal-time-button{grid-template-columns:minmax(0,1fr) auto 10px}.period-card .calendar-grid>span small{font-size:7px}}
 .hero-swipe .hero.hero-minimal{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;gap:12px;min-height:0;height:auto;padding:16px 20px}
 .hero-minimal>div{min-width:0}.hero-minimal>div>span{display:block;font-size:11px;color:#58766c;margin-bottom:4px}.hero-minimal .minimal-remaining strong{display:block;font-size:clamp(25px,6vw,40px);line-height:1.15;margin:0;overflow-wrap:anywhere}.hero-minimal .minimal-spent{text-align:right}.hero-minimal .minimal-spent b{display:block;font-size:clamp(17px,4vw,25px);line-height:1.2;color:#285b4e;overflow-wrap:anywhere}
+
+.update-notice{margin:14px 0;padding:10px 16px 15px;background:var(--surface);border-radius:20px;color:var(--muted);font-size:13px;line-height:1.55}
+.update-notice div{display:flex;align-items:center;justify-content:space-between;color:var(--accent)}
+.update-notice button{background:transparent;color:inherit;border:none;font:inherit;padding:10px 0 10px 16px}
+.update-notice p{margin:4px 0}

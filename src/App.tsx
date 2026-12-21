@@ -9,7 +9,7 @@ import ChartPatterns, { type FoodPattern } from './ChartPatterns'
 import { restSettings } from './rest'
 import { expenseWorkMinutes, formatWorkMinutes, monthlyWorkMinutes, workCostSettings } from './work-cost'
 import { shoppingSummary } from './shopping'
-import AppUpdate from './AppUpdate'
+import AppUpdate, { UpdateNotice } from './AppUpdate'
 import { RestCard, RestEditor, type RestPart } from './RestCard'
 import { filterTransactions } from './record-filter'
 import { quickCategories, sameCategory, addCommonCategories } from './categories'
@@ -160,8 +160,9 @@ export default function App() {
   const monthLabel=`${selectedMonth.slice(0,4)} 年 ${Number(selectedMonth.slice(5,7))} 月`
   const accountRange=billingRange(selectedMonth,ledger.billingStartDay)
   const monthTransactions=ledger.transactions.filter(item=>item.date>=accountRange.startKey&&item.date<=accountRange.endKey)
-  return <DisplayContext.Provider value={display}><WorkCostContext.Provider value={workCostSettings(ledger)}><main className={`app font-${display.font}`}>
+  return <DisplayContext.Provider value={display}><WorkCostContext.Provider value={workCostSettings(ledger)}><main data-update-safe={!resetBackup && !modal && (tab==='home' || (tab==='more' && moreView==='menu'))} className={`app font-${display.font}`}>
     <header><div className="brand"><WalletCards size={21}/><span>消费边界</span></div><div className="header-actions"><MonthPicker selectedMonth={selectedMonth} label={monthLabel} startDay={ledger.billingStartDay||17} onChange={setSelectedMonth}/></div></header>
+    <UpdateNotice/>
     <div className="active-book-label">当前账本 · {activeBook.name}</div>
     <section className="content">
       {tab === 'home' && <HomePage stats={stats} ledger={ledger} referenceDate={referenceDate} selectedMonth={selectedMonth} onDisplayChange={changes=>update({...ledger,...changes})} onShowCalculation={()=>setShowCalculation(true)} onDateSelect={date=>{setRecordDate(date);setTab('records')}} />}
