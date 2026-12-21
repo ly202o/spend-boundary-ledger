@@ -1,3 +1,4 @@
+import { MoonStar, Timer, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { nearestFestival } from './festivals'
 import type { RestSettings, WorkPunch } from './types'
@@ -17,11 +18,11 @@ export function RestCard({settings,onEdit,onAutoPunch}:{settings?:RestSettings;o
  const eventDays=autoFestival?(festival?.days??null):stats.eventDays
  useEffect(()=>{if(working&&!value.punches?.[date])onAutoPunch(date,defaultPunch(value,date))},[date,working,value.punches,onAutoPunch])
  const countdown=countdownToEnd(value,now)
- return <article className="rest-card"><div className="rest-header"><h2><button type="button" className="rest-status" onClick={()=>onEdit('work')}>{working&&countdown.remaining>0?'下班还有':'休息时间'}</button></h2></div>{working&&countdown.remaining>0&&<button type="button" className="offwork-countdown" aria-label="编辑打卡与查看工时" onClick={()=>onEdit('work')}><strong>{countdown.text}</strong><small>{countdown.punch.startDefault?'默认时段':countdown.punch.endEstimated?'下班预计':'手动记录'} · {countdown.punch.start}–{countdown.punch.endNextDay?'次日 ':''}{countdown.punch.end}</small></button>}<div className="rest-tiles">
- <button type="button" onClick={()=>onEdit('payday')} aria-label="编辑发薪日"><span>发薪</span><b>{stats.payDays}</b><small>{stats.payDays===0?'今天':'天'}</small></button>
- <button type="button" onClick={()=>onEdit('week')} aria-label="编辑每周期待日"><span>周{['日','一','二','三','四','五','六'][value.weekday??5]}</span><b>{stats.friday}</b><small>{stats.friday===0?'今天':'天'}</small></button>
- <button type="button" onClick={()=>onEdit('event')} aria-label="编辑期待日期"><span>{eventName}</span><b>{eventDays===null?'—':Math.abs(eventDays)}</b><small>{eventDays===null?'未设置':eventDays===0?'今天':eventDays<0?'天前':'天'}</small></button>
- <button type="button" onClick={()=>onEdit('income')} aria-label="编辑收入估算与工作时间"><span>今天赚了</span><b>{stats.earned.toFixed(2)}</b><small>¥</small></button>
+ return <article className="rest-card"><div className="rest-header"><h2><button type="button" className="rest-status" onClick={()=>onEdit('work')}>{working&&countdown.remaining>0?<><Timer size={18}/>下班还有</>:<><MoonStar size={18}/>休息时间</>}<ChevronRight size={14}/></button></h2></div>{working&&countdown.remaining>0&&<button type="button" className="offwork-countdown" aria-label="编辑打卡与查看工时" onClick={()=>onEdit('work')}><strong>{countdown.text}</strong><small>{countdown.punch.startDefault?'默认时段':countdown.punch.endEstimated?'下班预计':'手动记录'} · {countdown.punch.start}–{countdown.punch.endNextDay?'次日 ':''}{countdown.punch.end}</small></button>}<div className="rest-tiles">
+ <button type="button" onClick={()=>onEdit('payday')} aria-label="编辑发薪日"><span>发薪</span><b>{stats.payDays===0?'今天':<>{stats.payDays}<small>天</small></>}</b></button>
+ <button type="button" onClick={()=>onEdit('week')} aria-label="编辑每周期待日"><span>周{['日','一','二','三','四','五','六'][value.weekday??5]}</span><b>{stats.friday===0?'今天':<>{stats.friday}<small>天</small></>}</b></button>
+ <button type="button" onClick={()=>onEdit('event')} aria-label="编辑期待日期"><span>{eventName}</span><b>{eventDays===null?'未设置':eventDays===0?'今天':<>{Math.abs(eventDays)}<small>{eventDays<0?'天前':'天'}</small></>}</b></button>
+ <button type="button" onClick={()=>onEdit('income')} aria-label="编辑收入估算与工作时间"><span>今天赚了</span><b>¥{stats.earned.toFixed(2)}</b></button>
  </div></article>
 }
 

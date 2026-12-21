@@ -4,7 +4,7 @@ import { CalendarDays, Check, Download, Home, LayoutGrid, Pencil, Plus, ReceiptT
 import { diningKind, diningBudgetId, spendingLabels } from './dining'
 import './interface.css'
 import { Dusk } from './Dusk'
-import { TrainFront, Coffee, GraduationCap, Gift, Gamepad2, HeartPulse, Smartphone, ChartPie, ChevronDown, ChevronRight, BookOpen, SlidersHorizontal, ShoppingBag, Heart, Layers, Landmark, ArrowLeftRight, SquareStack, Tags, CircleHelp, RefreshCcw, Utensils, Search, ArrowUpRight, Keyboard, Delete, Eye, EyeOff, ArrowLeft } from 'lucide-react'
+import { ChevronLeft, GripVertical, ListFilter, Pin, PinOff, Moon, Sun, Monitor, ChartColumn, ArrowDownLeft, Wallet, Banknote, CakeSlice, Croissant, Milk, Pizza, CupSoda, Apple, Soup, Cookie, Beef, IceCreamBowl, Wine, GlassWater, Sandwich, TrainFront, Coffee, GraduationCap, Gift, Gamepad2, HeartPulse, Smartphone, ChartPie, ChevronDown, ChevronRight, BookOpen, SlidersHorizontal, ShoppingBag, Heart, Layers, Landmark, ArrowLeftRight, SquareStack, Tags, CircleHelp, RefreshCcw, Utensils, Search, ArrowUpRight, Keyboard, Delete, Eye, EyeOff } from 'lucide-react'
 import About from './About'
 import BudgetPoolEditor from './BudgetPoolEditor'
 import { budgetPool } from './pools'
@@ -25,11 +25,12 @@ import type { BudgetAllocation, CategoryGroup, ChartColors, ChartThresholds, Dis
 import { showBillingRemainder, crossesBillingPeriod, spendingPeriodDays, spendingPeriodSummary, type SpendingPeriod } from './period'
 import { normalizeWorkbookRows, parseQianJiRows, transactionsToQianJiRows, type QianJiImportResult } from './qianji'
 import { billingMonthForDate, billingRange } from './cycle'
-import { commonCategoryIcons, automaticDiningSelection, childIcon, defaultCategoryGroups, categoryGroups, defaultMealTimes, groupForCategory, mealCategoryForTime, validMealTimes } from './categories'
+import { automaticDiningSelection, childIcon, defaultCategoryGroups, categoryGroups, defaultMealTimes, groupForCategory, mealCategoryForTime, validMealTimes } from './categories'
 import { chartStyles, defaultChartColors, defaultChartThresholds, spendingTone, validChartColors, validChartThresholds } from './chart-tone'
 
 const defaultDisplay:DisplayPreferences={groupThousands:false,font:'system'}
 const DisplayContext=createContext(defaultDisplay)
+const CategoryContext=createContext<CategoryGroup[]>([])
 const WorkCostContext=createContext<ReturnType<typeof workCostSettings> | null>(null)
 function WorkCost({amount,date,className=''}:{amount:number;date:string;className?:string}) {
   const settings=useContext(WorkCostContext)
@@ -41,8 +42,7 @@ const yuan = (n: number, groupThousands=false) => `${n < 0 ? '−' : ''}¥${Math
 function Money({value,currency=true}:{value:number;currency?:boolean}) {
   const {groupThousands}=useContext(DisplayContext)
   const formatted=yuan(value,groupThousands)
-  const [whole,decimal]=formatted.split('.')
-  return <>{currency?whole:whole.replace('¥','')}<span className="money-decimal">.{decimal}</span></>
+  return currency?formatted:formatted.replace('¥','')
 }
 const now = new Date()
 const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
@@ -172,35 +172,43 @@ export default function App() {
     system.addEventListener('change',apply)
     return ()=>system.removeEventListener('change',apply)
   },[display.theme])
+  const [bookPicker,setBookPicker]=useState(false)
+  const subpage=tab==='more'&&moreView!=='menu'
   const [privateMode,setPrivateMode]=useState(false)
   useEffect(()=>{window.scrollTo(0,0)},[tab,moreView,recordDate])
   const monthLabel=`${selectedMonth.slice(0,4)} 年 ${Number(selectedMonth.slice(5,7))} 月`
   const accountRange=billingRange(selectedMonth,ledger.billingStartDay)
   const monthTransactions=ledger.transactions.filter(item=>item.date>=accountRange.startKey&&item.date<=accountRange.endKey)
-  return <DisplayContext.Provider value={display}><WorkCostContext.Provider value={workCostSettings(ledger)}><main data-update-safe={!resetBackup && !modal && (tab==='home' || (tab==='more' && moreView==='menu'))} className={`app font-${display.font}`}>
-    <header>
-      <button className="book-trigger" onClick={()=>{setTab('more');setMoreView('books')}} aria-label={'切换账本，当前'+activeBook.name}>
+  return <CategoryContext.Provider value={categoryGroups(ledger)}><DisplayContext.Provider value={display}><WorkCostContext.Provider value={workCostSettings(ledger)}><main data-update-safe={!resetBackup && !modal && (tab==='home' || (tab==='more' && moreView==='menu'))} className={`app font-${display.font}`}>
+    {!subpage&&tab!=='more'&&<header>
+      <button className="book-trigger" onClick={()=>setBookPicker(true)} aria-label={'切换账本，当前'+activeBook.name}>
         <span className="book-symbol"><WalletCards size={21}/></span><span>{activeBook.name}</span><ChevronDown size={15}/>
       </button>
       <div className="header-actions">
         {tab==='home'&&<button className="mask-toggle" aria-label={privateMode?'显示首页金额':'隐藏首页金额'} aria-pressed={privateMode} onClick={()=>setPrivateMode(!privateMode)}>{privateMode?<EyeOff size={18}/>:<Eye size={18}/>}</button>}
         <MonthPicker selectedMonth={selectedMonth} label={monthLabel} startDay={ledger.billingStartDay||17} onChange={month=>{setSelectedMonth(month);setRecordDate(null)}}/>
       </div>
-    </header>
+    </header>}
+    {bookPicker&&<Modal title="切换账本" autoFocus={false} close={()=>setBookPicker(false)}>
+      <div className="switch-books">{workspace.books.map(book=><button type="button" key={book.id} onClick={()=>{setBookPicker(false);if(book.id!==activeBook.id)switchBook(book.id)}}>
+        <BookOpen size={20}/><span>{book.name}</span>{book.id===activeBook.id&&<Check size={19}/>}
+      </button>)}</div>
+      <button type="button" className="link-action" onClick={()=>{setBookPicker(false);setTab('more');setMoreView('books')}}>管理账本<ChevronRight size={17}/></button>
+    </Modal>}
     {tab==='home'&&<UpdateNotice/>}
-    <section className={privateMode&&tab==='home'?'content discreet':'content'}>
+    <section className={subpage?'content subpage':privateMode&&tab==='home'?'content discreet':'content'}>
       {tab==='analysis'&&<Analysis key={activeBook.id+selectedMonth} items={monthTransactions} income={stats.income} start={accountRange.startKey} end={accountRange.endKey} onEdit={setEditingTransaction} onSubscription={editSubscriptionFor} onDelete={deleteTransaction}/>}
       {tab === 'home' && <HomePage stats={stats} ledger={ledger} referenceDate={referenceDate} selectedMonth={selectedMonth} onDisplayChange={changes=>update({...ledger,...changes})} onShowCalculation={()=>setShowCalculation(true)} onDateSelect={date=>{setRecordDate(date);setTab('records')}} />}
       {tab === 'records' && <Records key={activeBook.id+selectedMonth} selectedDate={recordDate} onClearDate={()=>setRecordDate(null)} items={ledger.transactions} monthItems={monthTransactions} onDelete={deleteTransaction} onEdit={setEditingTransaction} onSubscription={editSubscriptionFor} />}
       {tab === 'more' && (moreView==='menu'?<MoreMenu onSelect={setMoreView}/>:<>
-        <button type="button" className="more-back" onClick={()=>setMoreView('menu')}><ArrowLeft size={16}/> 更多</button>
+        <button type="button" className="more-back" aria-label="返回更多" onClick={()=>setMoreView('menu')}><ChevronLeft size={22}/></button>
         {moreView==='subscriptions' && <SubscriptionsPage items={subscriptions} transactions={ledger.transactions} onEdit={setSubscriptionDraft} onDelete={item=>trashItem('subscription',item.name,item,{...ledger,subscriptions:subscriptions.filter(existing=>existing.id!==item.id)})}/>}
         {moreView==='updates'&&<Page title="关于"><About/></Page>}
         {moreView==='home-cards'&&<HomeCardSettings ledger={ledger} onDisplayChange={changes=>update({...ledger,...changes})}/>}
         {moreView==='books'&&<BooksPage workspace={workspace} onSwitch={switchBook} onCreate={createBook} onRename={renameBook} onDelete={deleteBook}/>}
         {moreView==='shopping'&&<ShoppingPage items={ledger.shoppingItems||[]} onSave={items=>update({...ledger,shoppingItems:items})} onDelete={item=>trashItem('shopping',item.title,item,{...ledger,shoppingItems:(ledger.shoppingItems||[]).filter(value=>value.id!==item.id)})}/>}
         {moreView==='wishes'&&<Wishes ledger={ledger} stats={stats} onAdd={() => setModal('wish')} onBuy={buyWish} onEdit={wish=>setEditingWish(wish)} onDelete={wish=>trashItem('wish',wish.title,wish,{...ledger,wishes:ledger.wishes.filter(item=>item.id!==wish.id)})}/>}
-        {moreView==='income'&&<CashflowPage ledger={ledger} selectedMonth={selectedMonth} onAddIncome={()=>setModal('income')} onSaveOffLedgerExpense={item=>{const list=ledger.offLedgerExpenses||[];update({...ledger,offLedgerExpenses:list.some(value=>value.id===item.id)?list.map(value=>value.id===item.id?item:value):[item,...list]})}} onEditIncome={setEditingIncome} onDeleteIncome={income=>trashItem('income',income.title,income,{...ledger,incomes:(ledger.incomes||[]).filter(item=>item.id!==income.id)})} onDeleteOffLedgerExpense={item=>trashItem('offLedgerExpense',item.title,item,{...ledger,offLedgerExpenses:(ledger.offLedgerExpenses||[]).filter(value=>value.id!==item.id)})}/>}
+        {moreView==='income'&&<CashflowPage onMonth={setSelectedMonth} ledger={ledger} selectedMonth={selectedMonth} onAddIncome={()=>setModal('income')} onSaveOffLedgerExpense={item=>{const list=ledger.offLedgerExpenses||[];update({...ledger,offLedgerExpenses:list.some(value=>value.id===item.id)?list.map(value=>value.id===item.id?item:value):[item,...list]})}} onEditIncome={setEditingIncome} onDeleteIncome={income=>trashItem('income',income.title,income,{...ledger,incomes:(ledger.incomes||[]).filter(item=>item.id!==income.id)})} onDeleteOffLedgerExpense={item=>trashItem('offLedgerExpense',item.title,item,{...ledger,offLedgerExpenses:(ledger.offLedgerExpenses||[]).filter(value=>value.id!==item.id)})}/>}
         {moreView==='budgets'&&<BudgetSettings ledger={ledger} update={update} onDelete={budget=>trashItem('budget',budget.name,budget,withBudgets(ledger,(ledger.budgets||[]).filter(item=>item.id!==budget.id)))}/>}
         {moreView==='book-mode'&&<BookModeSettings ledger={ledger} update={update}/>}
         {moreView==='categories'&&<CategorySettings ledger={ledger} update={update} onTrash={(kind,label,data,next)=>trashItem(kind,label,data,next)}/>}
@@ -238,7 +246,7 @@ export default function App() {
       <div><span>从剩余预算扣除的支出</span><b>− <Money value={stats.otherSpent}/></b></div>
       <div className="calculation-total"><span>弹性余额</span><b><Money value={stats.available}/></b></div>
     </div><p className="calculation-help">月生活预算减去各项预留后得到剩余预算，再扣除本账期从剩余预算支付的支出。收入和未购买的愿望不参与这一数字。</p></Modal>}
-  </main></WorkCostContext.Provider></DisplayContext.Provider>
+  </main></WorkCostContext.Provider></DisplayContext.Provider></CategoryContext.Provider>
 }
 
 function MonthPicker({selectedMonth,label,startDay,onChange}:{selectedMonth:string;label:string;startDay:number;onChange:(month:string)=>void}) {
@@ -273,6 +281,7 @@ function BooksPage({workspace,onSwitch,onCreate,onRename,onDelete}:{workspace:Le
   const [copy,setCopy]=useState(false)
   const [editing,setEditing]=useState<string|null>(null)
   const [draft,setDraft]=useState('')
+  const [creating,setCreating]=useState(false)
   const [sampleBusy,setSampleBusy]=useState(false)
   const [sampleNotice,setSampleNotice]=useState('')
   const createSample=async()=>{
@@ -289,13 +298,16 @@ function BooksPage({workspace,onSwitch,onCreate,onRename,onDelete}:{workspace:Le
     } catch(error) {setSampleNotice(error instanceof Error?error.message:'示例数据创建失败。')}
     finally {setSampleBusy(false)}
   }
-  return <Page title="账本管理"><div className="panel books-create"><b>创建账本</b><input value={name} maxLength={30} placeholder="例如：日常、旅行、测试" onChange={event=>setName(event.target.value)}/><label className="check"><input type="checkbox" checked={copy} onChange={event=>setCopy(event.target.checked)}/> 复制当前账本数据</label><div className="book-create-actions"><button type="button" className="primary" disabled={!name.trim()||workspace.books.some(book=>book.name===name.trim())} onClick={()=>{onCreate(name.trim(),copy);setName('')}}>创建并切换</button><button type="button" disabled={sampleBusy} onClick={()=>void createSample()}>{sampleBusy?'创建中…':'从示例数据创建测试账本'}</button></div>{sampleNotice&&<small role="alert">{sampleNotice}</small>}</div><div className="book-list">{workspace.books.map(book=><SwipeActions key={book.id} actionCount={2} actions={<><button className="swipe-edit" onClick={()=>{setEditing(book.id);setDraft(book.name)}}><Pencil size={17}/><span>重命名</span></button><button className="swipe-delete" disabled={workspace.books.length===1} onClick={()=>onDelete(book.id)}><Trash2 size={18}/><span>删除</span></button></>}><div className="panel book-row"><div><b>{book.name}</b><small>{book.ledger.transactions.length} 笔支出 · {(book.ledger.incomes||[]).length} 笔收入</small></div><button type="button" className={book.id===workspace.activeBookId?'book-active':''} onClick={()=>onSwitch(book.id)}>{book.id===workspace.activeBookId?'当前账本':'切换'}</button></div></SwipeActions>)}</div>{editing&&<Modal title="重命名账本" close={()=>setEditing(null)}><label>账本名称<input autoFocus value={draft} maxLength={30} onChange={event=>setDraft(event.target.value)}/></label><button type="button" className="submit" disabled={!draft.trim()||workspace.books.some(book=>book.name===draft.trim()&&book.id!==editing)} onClick={()=>{onRename(editing,draft.trim());setEditing(null)}}>保存名称</button></Modal>}</Page>
+  return <Page title="账本管理" action="新建账本" onAction={()=>setCreating(true)}>
+    {creating&&<Modal title="创建账本" close={()=>setCreating(false)}>
+      <div className="books-create"><label>账本名称<input value={name} maxLength={30} placeholder="例如：日常、旅行、测试" onChange={event=>setName(event.target.value)}/></label><label className="check"><input type="checkbox" checked={copy} onChange={event=>setCopy(event.target.checked)}/> 复制当前账本数据</label><div className="book-create-actions"><button type="button" className="primary" disabled={!name.trim()||workspace.books.some(book=>book.name===name.trim())} onClick={()=>{onCreate(name.trim(),copy);setName('')}}>创建并切换</button><button type="button" disabled={sampleBusy} onClick={()=>void createSample()}>{sampleBusy?'创建中…':'从示例数据创建测试账本'}</button></div>{sampleNotice&&<small role="alert">{sampleNotice}</small>}</div></Modal>}
+    <div className="book-list">{workspace.books.map(book=><SwipeActions key={book.id} actionCount={2} actions={<><button className="swipe-edit" onClick={()=>{setEditing(book.id);setDraft(book.name)}}><Pencil size={17}/><span>重命名</span></button><button className="swipe-delete" disabled={workspace.books.length===1} onClick={()=>onDelete(book.id)}><Trash2 size={18}/><span>删除</span></button></>}><div className="panel book-row"><span className="book-symbol"><BookOpen size={19}/></span><div><b>{book.name}</b><small>{book.ledger.transactions.length} 笔支出 · {(book.ledger.incomes||[]).length} 笔收入</small></div><button type="button" aria-pressed={book.id===workspace.activeBookId} className={book.id===workspace.activeBookId?'book-active':''} onClick={()=>onSwitch(book.id)}>{book.id===workspace.activeBookId?'当前账本':'切换'}</button></div></SwipeActions>)}</div>{editing&&<Modal title="重命名账本" close={()=>setEditing(null)}><label>账本名称<input autoFocus value={draft} maxLength={30} onChange={event=>setDraft(event.target.value)}/></label><button type="button" className="submit" disabled={!draft.trim()||workspace.books.some(book=>book.name===draft.trim()&&book.id!==editing)} onClick={()=>{onRename(editing,draft.trim());setEditing(null)}}>保存名称</button></Modal>}</Page>
 }
 function TrashPage({entries,books,onRestore,onDelete,onClear}:{entries:TrashEntry[];books:LedgerBook[];onRestore:(entry:TrashEntry)=>void;onDelete:(id:string)=>void;onClear:()=>void}) {
   const kinds:Record<TrashKind,string>={transaction:'支出',subscription:'订阅',income:'收入',offLedgerExpense:'账外支出',wish:'愿望',shopping:'购物清单',budget:'预算',categoryGroup:'分类大类',categoryChild:'分类小类',book:'账本',reset:'重置备份'}
   return <Page title="回收站" action={entries.length?"一键清空":undefined} onAction={()=>{if(window.confirm("彻底清空回收站？清空后无法恢复。"))onClear()}}><p className="description">删除的项目在本设备保留 30 天，到期自动清理。恢复后回到原账本。</p><div className="records-panel">{entries.length?entries.map(entry=><SwipeActions key={entry.id} actionCount={2} actions={<><button className="swipe-pay" disabled={entry.kind!=='book'&&!books.some(book=>book.id===entry.bookId)} onClick={()=>onRestore(entry)}><RotateCcw size={17}/><span>恢复</span></button><button className="swipe-delete" onClick={()=>{if(window.confirm(`彻底删除“${entry.label}”？删除后无法恢复。`))onDelete(entry.id)}}><Trash2 size={17}/><span>彻底删除</span></button></>}><div className="panel line trash-row"><div><b>{entry.label}</b><small>{kinds[entry.kind]} · {books.find(book=>book.id===entry.bookId)?.name||'已删除账本'} · {entry.deletedAt.slice(0,10)}</small></div><span>30 天内可恢复</span></div></SwipeActions>):<div className="panel"><Empty text="垃圾桶是空的。"/></div>}</div></Page>
 }
-function CashflowPage({ledger,selectedMonth,onAddIncome,onSaveOffLedgerExpense,onEditIncome,onDeleteIncome,onDeleteOffLedgerExpense}:{ledger:Ledger;selectedMonth:string;onAddIncome:()=>void;onSaveOffLedgerExpense:(expense:OffLedgerExpense)=>void;onEditIncome:(income:Income)=>void;onDeleteIncome:(income:Income)=>void;onDeleteOffLedgerExpense:(expense:OffLedgerExpense)=>void}) {
+function CashflowPage({ledger,selectedMonth,onMonth,onAddIncome,onSaveOffLedgerExpense,onEditIncome,onDeleteIncome,onDeleteOffLedgerExpense}:{onMonth:(month:string)=>void;ledger:Ledger;selectedMonth:string;onAddIncome:()=>void;onSaveOffLedgerExpense:(expense:OffLedgerExpense)=>void;onEditIncome:(income:Income)=>void;onDeleteIncome:(income:Income)=>void;onDeleteOffLedgerExpense:(expense:OffLedgerExpense)=>void}) {
   const range=billingRange(selectedMonth,ledger.billingStartDay)
   const allIncomes=ledger.incomes||[]
   const allOffLedgerExpenses=ledger.offLedgerExpenses||[]
@@ -308,9 +320,14 @@ function CashflowPage({ledger,selectedMonth,onAddIncome,onSaveOffLedgerExpense,o
   const remaining=incomeTotal-expenseTotal
   const [expenseDraft,setExpenseDraft]=useState<OffLedgerExpense|null|false>(false)
   return <>
-    <div className="page-title cashflow-title"><h1>收支明细</h1><div className="cashflow-actions"><button type="button" onClick={onAddIncome}>记收入</button><button type="button" className="primary" onClick={()=>setExpenseDraft(null)}>记账外支出</button></div></div>
-    <div className="income-totals"><section className="panel income-total-card"><small>本账本 · 总收入</small><strong><Money value={incomeTotal}/></strong></section><section className="panel income-total-card expense-total-card"><small>本账本 · 总支出</small><strong><Money value={expenseTotal}/></strong><small className="expense-total-breakdown">日常账目 <Money value={regularExpenseTotal}/> · 账外估算 <Money value={offLedgerExpenseTotal}/></small></section><section className={`panel income-total-card remaining-total-card${remaining<0?' is-negative':''}`}><small>本账本 · 收支结余</small><strong><Money value={remaining}/></strong></section></div>
-    <div className="cashflow-counts"><span>按账期查看记录</span><span>{range.startKey} — {range.endKey}</span></div>
+    <div className="page-title cashflow-title"><h1>收支明细</h1><MonthPicker selectedMonth={selectedMonth} startDay={ledger.billingStartDay||17} label={selectedMonth.replace('-', ' 年 ')+' 月'} onChange={onMonth}/></div>
+    <section className="cash-summary">
+      <small>累计结余</small><strong><Money value={remaining}/></strong>
+      <div><span>总收入<b><Money value={incomeTotal}/></b></span><span>总支出<b><Money value={expenseTotal}/></b></span></div>
+      <small>账本支出 <Money value={regularExpenseTotal}/> · 账外估算 <Money value={offLedgerExpenseTotal}/></small>
+    </section>
+    <div className="cashflow-actions"><button type="button" onClick={onAddIncome}><ArrowDownLeft size={18}/>记收入</button><button type="button" onClick={()=>setExpenseDraft(null)}><ArrowUpRight size={18}/>记账外支出</button></div>
+    <div className="cashflow-counts"><span>本账期</span><span>{range.startKey} — {range.endKey}</span></div>
     <section className="cashflow-section"><div className="cashflow-section-title"><h2>收入记录</h2><small>{incomes.length} 笔</small></div><div className="records-panel cashflow-records">{incomes.length?incomes.map(item=><SwipeActions key={item.id} actionCount={2} actions={<><button className="swipe-edit" onClick={()=>onEditIncome(item)}><Pencil size={17}/><span>编辑</span></button><button className="swipe-delete" onClick={()=>onDeleteIncome(item)}><Trash2 size={18}/><span>删除</span></button></>}><div className="panel line income-row cashflow-row cashflow-income"><div><b>{item.title}</b><small><span className="cashflow-kind">收入</span>{item.category||'工资'} · {displayDateTime(item.date,item.time)}</small></div><strong>+<Money value={item.amount}/></strong></div></SwipeActions>):<div className="panel cashflow-empty"><Empty text="本账期还没有收入记录。"/></div>}</div></section>
     <section className="cashflow-section"><div className="cashflow-section-title"><div><h2>账外估算支出</h2><small>独立于日常账目，不计入预算与支出图表</small></div><small>{offLedgerExpenses.length} 笔</small></div><div className="records-panel cashflow-records">{offLedgerExpenses.length?offLedgerExpenses.map(item=><SwipeActions key={item.id} actionCount={2} actions={<><button className="swipe-edit" onClick={()=>setExpenseDraft(item)}><Pencil size={17}/><span>编辑</span></button><button className="swipe-delete" onClick={()=>onDeleteOffLedgerExpense(item)}><Trash2 size={18}/><span>删除</span></button></>}><div className="panel line income-row cashflow-row cashflow-expense"><div><b>{item.title}</b><small><span className="cashflow-kind">账外 · {item.category||'其他'}</span>{item.endDate&&item.endDate!==item.date?`${item.date} 至 ${item.endDate} · 估算期间`:item.date}{item.note?` · ${item.note}`:''}</small></div><div className="expense-value"><strong>−<Money value={item.amount}/></strong><WorkCost amount={item.amount} date={item.date}/></div></div></SwipeActions>):<div className="panel cashflow-empty"><Empty text="没有账外估算支出。"/></div>}</div></section>
     {expenseDraft!==false&&<OffLedgerExpenseForm initial={expenseDraft||undefined} categories={['其他',...categoryGroups(ledger).flatMap(group=>[group.name,...group.children])]} close={()=>setExpenseDraft(false)} save={item=>{onSaveOffLedgerExpense(item);setExpenseDraft(false)}}/>}
@@ -318,6 +335,8 @@ function CashflowPage({ledger,selectedMonth,onAddIncome,onSaveOffLedgerExpense,o
 }
 function BudgetSettings({ledger,update,onDelete}:{ledger:Ledger;update:(ledger:Ledger)=>void;onDelete:(budget:BudgetAllocation)=>void}) {
   const summary=budgetSummary(ledger)
+  const [totalDraft,setTotalDraft]=useState<string|null>(null)
+  const colors=['#7666e9','#41b8a2','#ef9967','#e94f86','#7092e4']
   const [poolEditing,setPoolEditing]=useState<BudgetAllocation|null>(null)
   const [editing,setEditing]=useState<BudgetAllocation|null>(null)
   const [adding,setAdding]=useState(false)
@@ -330,7 +349,16 @@ function BudgetSettings({ledger,update,onDelete}:{ledger:Ledger;update:(ledger:L
     const next=editing?summary.allocations.map(current=>current.id===editing.id?item:current):[...summary.allocations,item]
     update(withBudgets(ledger,next));setAdding(false)
   }
-  return <Page title="预算管理" action="添加预算" onAction={()=>open()}><section className="panel budget-overview"><label>月生活预算<input type="number" min="0" step="0.01" value={ledger.monthlyBudget} onChange={event=>update({...ledger,monthlyBudget:+event.target.value})}/></label><div><span>已预留 <Money value={summary.reserved}/></span><strong>剩余预算 <Money value={summary.remaining}/></strong></div><small>剩余预算由月生活预算减去下面各项预算自动计算，不需要填写。</small></section><div className="records-panel budget-list">{summary.allocations.map(item=><SwipeActions key={item.id} actionCount={3} actions={<><button className="swipe-edit" onClick={()=>open(item)}><Pencil size={17}/><span>编辑</span></button><button className="swipe-pay" onClick={()=>setPoolEditing(item)}><Plus size={17}/><span>动态池</span></button><button className="swipe-delete" disabled={item.kind==='meal'} onClick={()=>onDelete(item)}><Trash2 size={18}/><span>删除</span></button></>}><div className="panel line budget-row"><button className="budget-open" onClick={()=>open(item)}><span><b>{item.name}</b><small>{item.kind==='meal'?'饮食额度':item.kind==='rent'?'房租额度':'自定义预留'}</small></span></button><div className="budget-pool-amount"><strong><Money value={item.amount}/></strong>{item.pool?.enabled&&<small>＋ <Money value={item.pool.amount}/> 动态池<br/>合计 <Money value={item.amount+item.pool.amount}/> · 剩余 <Money value={budgetPool(ledger,item)?.remaining??0}/></small>}</div></div></SwipeActions>)}</div>{summary.remaining<0&&<p className="budget-balance warning">预留已超过月生活预算，请调整金额。</p>}{poolEditing&&<Modal title={poolEditing.name+" · 动态池"} close={()=>setPoolEditing(null)}><BudgetPoolEditor budget={poolEditing} onSave={pool=>{update({...ledger,budgets:summary.allocations.map(item=>item.id===poolEditing.id?{...item,pool}:item)});setPoolEditing(null)}}/></Modal>}{adding&&<Modal title={editing?'编辑预算':'添加预算'} close={()=>setAdding(false)}><label>名称<input autoFocus value={name} maxLength={24} onChange={event=>setName(event.target.value)}/></label><label>每月金额<input type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)}/></label><button type="button" className="submit" disabled={!name.trim()||!/^\d+(\.\d{1,2})?$/.test(amount)||summary.allocations.some(item=>item.name===name.trim()&&item.id!==editing?.id)} onClick={saveBudget}>保存预算</button></Modal>}</Page>
+  return <Page title="预算管理" action="添加预算" onAction={()=>open()}><section className="budget-summary">
+      <button onClick={()=>setTotalDraft(String(ledger.monthlyBudget))}><span>月生活预算 <Pencil size={14}/></span><strong><Money value={ledger.monthlyBudget}/></strong></button>
+      <div className="allocation-bar">{summary.allocations.map((item,i)=><span key={item.id} style={{width:item.amount/Math.max(1,ledger.monthlyBudget,summary.reserved)*100+'%',background:colors[i%colors.length]}}/>)}</div>
+      <div className="budget-numbers"><span>已预留 <Money value={summary.reserved}/></span><span>剩余 <Money value={summary.remaining}/></span></div>
+    </section>
+    {totalDraft!==null&&<Modal title="月生活预算" close={()=>setTotalDraft(null)}>
+      <label>每月金额<input value={totalDraft} inputMode="decimal" onChange={e=>setTotalDraft(e.target.value)}/></label>
+      <button type="button" className="submit" disabled={!validAmount(totalDraft)&&!/^0(\.0{1,2})?$/.test(totalDraft)} onClick={()=>{update({...ledger,monthlyBudget:Number(totalDraft)});setTotalDraft(null)}}>保存</button>
+    </Modal>}
+    <div className="records-panel budget-list">{summary.allocations.map((item,i)=><SwipeActions key={item.id} actionCount={3} actions={<><button className="swipe-edit" onClick={()=>open(item)}><Pencil size={17}/><span>编辑</span></button><button className="swipe-pay" onClick={()=>setPoolEditing(item)}><Plus size={17}/><span>动态池</span></button><button className="swipe-delete" disabled={item.kind==='meal'} onClick={()=>onDelete(item)}><Trash2 size={18}/><span>删除</span></button></>}><div className="panel line budget-row"><button className="budget-open" onClick={()=>open(item)}><i style={{background:colors[i%colors.length]}}/><span><b>{item.name}</b><small>{ledger.monthlyBudget?'占月预算 '+(100*item.amount/ledger.monthlyBudget).toFixed(1)+'%':'已预留'}</small></span></button><div className="budget-pool-amount"><strong><Money value={item.amount}/></strong>{item.pool?.enabled&&<small>＋ <Money value={item.pool.amount}/> 动态池<br/>合计 <Money value={item.amount+item.pool.amount}/> · 剩余 <Money value={budgetPool(ledger,item)?.remaining??0}/></small>}</div></div></SwipeActions>)}</div>{summary.remaining<0&&<p className="budget-balance warning">预留已超过月生活预算，请调整金额。</p>}{poolEditing&&<Modal title={poolEditing.name+" · 动态池"} close={()=>setPoolEditing(null)}><BudgetPoolEditor budget={poolEditing} onSave={pool=>{update({...ledger,budgets:summary.allocations.map(item=>item.id===poolEditing.id?{...item,pool}:item)});setPoolEditing(null)}}/></Modal>}{adding&&<Modal title={editing?'编辑预算':'添加预算'} close={()=>setAdding(false)}><label>名称<input autoFocus value={name} maxLength={24} onChange={event=>setName(event.target.value)}/></label><label>每月金额<input type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)}/></label><button type="button" className="submit" disabled={!name.trim()||!/^\d+(\.\d{1,2})?$/.test(amount)||summary.allocations.some(item=>item.name===name.trim()&&item.id!==editing?.id)} onClick={saveBudget}>保存预算</button></Modal>}</Page>
 }
 function BookModeSettings({ledger,update}:{ledger:Ledger;update:(ledger:Ledger)=>void}) {
   const start=ledger.billingStartDay||17
@@ -345,20 +373,21 @@ function BookModeSettings({ledger,update}:{ledger:Ledger;update:(ledger:Ledger)=
     if(ledger.fixedDailyAmount===undefined&&trimmed===automaticDaily)return
     if(+trimmed!==ledger.fixedDailyAmount)update({...ledger,fixedDailyAmount:+trimmed})
   }
-  return <Page title="账本规则"><section className="panel settings"><div className="mode-card"><b>饮食日额模式</b><div className="mode-options"><button type="button" className={ledger.mode==='fixed'?'active':''} onClick={()=>update({...ledger,mode:'fixed'})}>固定日额</button><button type="button" className={ledger.mode==='dynamic'?'active':''} onClick={()=>update({...ledger,mode:'dynamic'})}>动态均摊</button></div>{ledger.mode==='fixed'&&<><label>固定日额（元）<input type="number" min="0" max="100000000" step="0.01" inputMode="decimal" value={dailyDraft} onChange={event=>setDailyDraft(event.target.value)} onBlur={saveDaily} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur()}}/></label><small>留空并离开输入框可恢复按本账期饮食预算均分；自定义金额会沿用到之后的账期。</small></>}</div><MealTimeSettings times={ledger.mealTimes} onSave={mealTimes=>update({...ledger,mealTimes})}/><div className="mode-card"><b>月账期</b><p>选择起始日，结束日自动设为下月前一天。</p><div className="cycle-day-grid">{Array.from({length:28},(_,index)=><button key={index+1} type="button" className={start===index+1?'active':''} onClick={()=>update({...ledger,billingStartDay:index+1})}>{index+1}</button>)}</div><small>当前：每月 {start} 日至{start===1?'当月最后一天':`次月 ${start-1} 日`}</small></div></section></Page>
+  return <Page title="账本规则"><section className="panel settings"><div className="mode-card"><b>饮食日额模式</b><div className="mode-options segments"><button type="button" className={ledger.mode==='fixed'?'active':''} onClick={()=>update({...ledger,mode:'fixed'})}>固定日额</button><button type="button" className={ledger.mode==='dynamic'?'active':''} onClick={()=>update({...ledger,mode:'dynamic'})}>动态均摊</button></div>{ledger.mode==='fixed'&&<><label>固定日额（元）<input type="number" min="0" max="100000000" step="0.01" inputMode="decimal" value={dailyDraft} onChange={event=>setDailyDraft(event.target.value)} onBlur={saveDaily} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur()}}/></label><small>留空并离开输入框可恢复按本账期饮食预算均分；自定义金额会沿用到之后的账期。</small></>}</div><MealTimeSettings times={ledger.mealTimes} onSave={mealTimes=>update({...ledger,mealTimes})}/><div className="mode-card"><b>月账期</b><p>选择起始日，结束日自动设为下月前一天。</p><div className="cycle-day-grid">{Array.from({length:28},(_,index)=><button key={index+1} type="button" className={start===index+1?'active':''} onClick={()=>update({...ledger,billingStartDay:index+1})}>{index+1}</button>)}</div><small>当前：每月 {start} 日至{start===1?'当月最后一天':`次月 ${start-1} 日`}</small></div></section></Page>
 }
 function MealTimeSettings({times,onSave}:{times?:MealTimes;onSave:(times:MealTimes)=>void}) {
-  const [draft,setDraft]=useState<MealTimes>(()=>({...defaultMealTimes,...times}))
+  const draft={...defaultMealTimes,...times}
   const [editing,setEditing]=useState<keyof MealTimes|null>(null)
   const [hour,setHour]=useState('')
   const [minute,setMinute]=useState('')
-  useEffect(()=>setDraft({...defaultMealTimes,...times}),[times])
-  const valid=validMealTimes(draft)
+
   const fields=([['breakfast','早餐'],['lunch','午餐'],['dinner','晚餐'],['supper','夜宵']] as const)
   const openEditor=(key:keyof MealTimes)=>{const [nextHour,nextMinute]=draft[key].split(':');setHour(nextHour);setMinute(nextMinute);setEditing(key)}
   const validPart=(value:string,max:number)=>/^\d{1,2}$/.test(value)&&Number(value)<=max
+  const next=editing?{...draft,[editing]:hour.padStart(2,'0')+':'+minute.padStart(2,'0')}:draft
   const validEntry=validPart(hour,23)&&validPart(minute,59)
-  return <div className="mode-card"><b>默认餐别时间</b><small>点选餐别编辑开始时间；改动不会影响已记的账。</small><div className="meal-time-grid">{fields.map(([key,label])=><button type="button" className="meal-time-button" key={key} onClick={()=>openEditor(key)}><span>{label}开始</span><strong>{draft[key]}</strong><span aria-hidden="true">›</span></button>)}</div>{!valid&&<small className="meal-time-error" role="alert">请按早餐、午餐、晚餐、夜宵的顺序设置不同的开始时间。</small>}<div className="meal-time-actions"><button type="button" disabled={!valid} onClick={()=>onSave(draft)}>保存时间</button><button type="button" onClick={()=>{setDraft({...defaultMealTimes});onSave({...defaultMealTimes})}}>恢复默认</button></div>{editing&&<Modal title={`设置${fields.find(([key])=>key===editing)?.[1]}开始时间`} close={()=>setEditing(null)}><div className="meal-time-inputs"><label>小时（0–23）<input autoFocus type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2} value={hour} onChange={event=>setHour(event.target.value)}/></label><span aria-hidden="true">:</span><label>分钟（0–59）<input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2} value={minute} onChange={event=>setMinute(event.target.value)}/></label></div><button type="button" className="submit" disabled={!validEntry} onClick={()=>{setDraft({...draft,[editing]:`${hour.padStart(2,'0')}:${minute.padStart(2,'0')}`});setEditing(null)}}>确定时间</button></Modal>}</div>
+  const valid=validMealTimes(next)
+  return <div className="mode-card"><b>默认餐别时间</b><small>选择开始时间，已记账目保持不变。</small><div className="meal-time-grid">{fields.map(([key,label])=><button type="button" className="meal-time-button" key={key} onClick={()=>openEditor(key)}><span>{label}</span><strong>{draft[key]}</strong><ChevronRight size={15}/></button>)}</div><div className="meal-time-actions"><button type="button" onClick={()=>onSave({...defaultMealTimes})}>恢复默认</button></div>{editing&&<Modal title={`设置${fields.find(([key])=>key===editing)?.[1]}开始时间`} close={()=>setEditing(null)}><div className="meal-time-inputs"><label>小时（0–23）<input autoFocus type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2} value={hour} onChange={event=>setHour(event.target.value)}/></label><span aria-hidden="true">:</span><label>分钟（0–59）<input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2} value={minute} onChange={event=>setMinute(event.target.value)}/></label></div>{validEntry&&!valid&&<small className="meal-time-error" role="alert">请按早餐、午餐、晚餐、夜宵的顺序设置开始时间。</small>}<button type="button" className="submit" disabled={!validEntry||!valid} onClick={()=>{onSave(next);setEditing(null)}}>保存时间</button></Modal>}</div>
 }
 function HomePage({ stats, ledger, referenceDate, selectedMonth, onDisplayChange, onShowCalculation, onDateSelect }: { stats: ReturnType<typeof calc>; ledger: Ledger; referenceDate:Date; selectedMonth:string; onDisplayChange:(changes:Partial<Ledger>)=>void; onShowCalculation:()=>void; onDateSelect:(date:string)=>void }) {
   const cards=ledger.homeCards??(ledger.homeFirstCard==='chart'?[{id:'chart',type:'spending' as const},{id:'balance',type:'balance' as const}]:[{id:'balance',type:'balance' as const},{id:'chart',type:'spending' as const}])
@@ -389,11 +418,84 @@ function HomePage({ stats, ledger, referenceDate, selectedMonth, onDisplayChange
   return <><div className="overview custom-home">{cards.map(render)}</div>{editingRest&&<Modal title={editingRest.part==='all'?'休息卡片 · 整体设置':editingRest.part==='payday'?'日期倒计时':editingRest.part==='week'?'每周期待日':editingRest.part==='event'?'期待日期' :editingRest.part==='work'?'打卡与工时':'月薪设置'} close={()=>setEditingRest(null)}><RestEditor part={editingRest.part} settings={cards.find(card=>card.id===editingRest.id)?.rest} onSave={rest=>{change(editingRest.id,{rest});setEditingRest(null)}}/></Modal>}{!cards.length&&<Empty text="请在更多 → 首页卡片中添加卡片。"/>}</>
 }
 function HomeCardSettings({ledger,onDisplayChange}:{ledger:Ledger;onDisplayChange:(changes:Partial<Ledger>)=>void}) {
+  const [adding,setAdding]=useState(false)
   const [type,setType]=useState<HomeCard['type']>('spending')
   const [category,setCategory]=useState<SpendingCategory>('food')
   const cards=ledger.homeCards??(ledger.homeFirstCard==='chart'?[{id:'chart',type:'spending' as const},{id:'balance',type:'balance' as const}]:[{id:'balance',type:'balance' as const},{id:'chart',type:'spending' as const}])
   const save=(next:HomeCard[])=>onDisplayChange({homeCards:next})
-  return <Page title="首页卡片"><section className="panel"><label>卡片类型<select value={type} onChange={event=>setType(event.target.value as HomeCard['type'])}><option value="balance">本月弹性余额</option><option value="spending">支出图表（柱图／月历）</option><option value="rest">休息时间（倒计时与收入估算）</option></select></label>{type==='spending'&&<label>显示分类<select value={category} onChange={event=>setCategory(event.target.value as SpendingCategory)}>{Object.entries(spendingLabels).map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label>}<button type="button" className="primary" onClick={()=>save([...cards,{id:uid(),type,category,period:ledger.spendingPeriod||'week'}])}>添加卡片</button><div className="home-card-list">{cards.map((card,index)=><SwipeActions key={card.id} actionCount={1} actions={<button className="swipe-delete" onClick={()=>save(cards.filter(item=>item.id!==card.id))}><Trash2 size={17}/><span>移除卡片</span></button>}><div className="home-card-row"><b>{card.type==='rest'?(card.rest?.title||'休息时间'):card.type==='balance'?'本月弹性余额':spendingLabels[card.category||'food']+'图表'}</b><div><button type="button" disabled={index===0} onClick={()=>{const next=[...cards];[next[index-1],next[index]]=[next[index],next[index-1]];save(next)}}>上移</button><button type="button" disabled={index===cards.length-1} onClick={()=>{const next=[...cards];[next[index+1],next[index]]=[next[index],next[index+1]];save(next)}}>下移</button></div></div></SwipeActions>)}</div></section></Page>
+  const [position,setPosition]=useState<number|null>(null)
+  const list=useRef<HTMLDivElement>(null)
+  const drag=useRef<{id:number;start:number;y:number;from:number;to:number;row:HTMLElement;active:boolean}|null>(null)
+  const move=(from:number,to:number)=>{
+    if(from!==to){
+      const next=[...cards]
+      next.splice(to,0,...next.splice(from,1))
+      save(next)
+    }
+    setPosition(null)
+  }
+  const startDrag=(event:React.PointerEvent<HTMLButtonElement>,from:number)=>{
+    const row=event.currentTarget.closest<HTMLElement>('.swipe-shell')
+    if(!row||!event.isPrimary||event.button!==0||row.classList.contains('open'))return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const start=event.clientY+window.scrollY
+    drag.current={id:event.pointerId,start,y:event.clientY,from,to:from,row,active:false}
+  }
+  const dragMove=(event:React.PointerEvent<HTMLButtonElement>)=>{
+    const d=drag.current
+    if(!d||d.id!==event.pointerId||!list.current)return
+    if(!d.active&&Math.abs(event.clientY-d.y)<5)return
+    d.active=true
+    d.row.classList.add('sorting')
+    if(event.clientY>window.innerHeight-96)window.scrollBy(0,12)
+    else if(event.clientY<70)window.scrollBy(0,-12)
+    const offset=event.clientY+window.scrollY-d.start
+    d.row.style.transform=`translateY(${offset}px)`
+    const rows=Array.from(list.current.children) as HTMLElement[]
+    const origin=d.row.offsetTop+d.row.offsetHeight/2
+    // Move once the dragged card is closer to the next slot than the current one.
+    const center=origin+offset
+    const distance=(row:HTMLElement)=>Math.abs(row.offsetTop+row.offsetHeight/2-center)
+    d.to=rows.reduce((nearest,row,i)=>distance(row)<distance(rows[nearest])?i:nearest,d.from)
+    const step=d.row.offsetHeight+parseFloat(getComputedStyle(list.current).rowGap)
+    rows.forEach((row,i)=>{
+      if(i!==d.from)row.style.transform=i>=d.to&&i<d.from?`translateY(${step}px)`:i<=d.to&&i>d.from?`translateY(-${step}px)`:''
+    })
+  }
+  const finishDrag=(event:React.PointerEvent<HTMLButtonElement>)=>{
+    const d=drag.current
+    if(!d||d.id!==event.pointerId)return
+    drag.current=null
+    d.row.classList.remove('sorting')
+    list.current?.querySelectorAll<HTMLElement>('.swipe-shell').forEach(row=>row.style.removeProperty('transform'))
+    if(event.type!=='pointerup')return
+    if(d.active)move(d.from,d.to)
+    else setPosition(d.from)
+  }
+  return <Page title="首页卡片" action="添加卡片" onAction={()=>setAdding(true)}>
+    {adding&&<Modal title="添加卡片" close={()=>setAdding(false)}>
+      <div className="card-kinds">{([['balance','余额',Wallet],['spending','支出',ChartColumn],['rest','休息时间',Moon]] as const).map(([id,label,Icon])=><button type="button" key={id} aria-pressed={id===type} onClick={()=>setType(id)}><Icon size={23}/>{label}</button>)}</div>
+      {type==='spending'&&<div className="pick-options">{Object.entries(spendingLabels).map(([id,label])=><button type="button" key={id} aria-pressed={category===id} onClick={()=>setCategory(id as SpendingCategory)}>{label}</button>)}</div>}
+      <button type="button" className="submit" onClick={()=>{save([...cards,{id:uid(),type,category,period:ledger.spendingPeriod||'week'}]);setAdding(false)}}>添加到首页</button>
+    </Modal>}
+    {position!==null&&<Modal title="移动到" autoFocus={false} close={()=>setPosition(null)}>
+      <div className="switch-books">{cards.map((card,index)=><button type="button" key={card.id} onClick={()=>move(position,index)}>第 {index+1} 位{index===position&&<Check size={18}/>}</button>)}</div>
+    </Modal>}
+    <div className="home-card-list" ref={list}>{cards.map((card:HomeCard,index)=>{
+      const label=card.type==='rest'?(card.rest?.title||'休息时间'):card.type==='balance'?'本月弹性余额':spendingLabels[card.category||'food']
+      return <SwipeActions key={card.id} actionCount={1} actions={<button className="swipe-delete" onClick={()=>save(cards.filter(item=>item.id!==card.id))}><Trash2 size={17}/><span>移除卡片</span></button>}>
+        <div className="card-order">
+          <div className={'miniature '+card.type}>{card.type==='balance'?<Dusk/>:card.type==='rest'?<Moon size={21}/>:<ChartColumn size={23}/>}</div>
+          <span>{label}</span>
+          {cards.length>1&&<button type="button" className="order-grip" aria-label={'移动'+label}
+            onPointerDown={event=>startDrag(event,index)} onPointerMove={dragMove} onPointerUp={finishDrag}
+            onPointerCancel={finishDrag} onLostPointerCapture={finishDrag}
+            onClick={event=>{if(!event.detail)setPosition(index)}}><GripVertical size={21}/></button>}
+        </div>
+      </SwipeActions>
+    })}</div>
+    {!cards.length&&<Empty text="添加一张卡片，开始布置首页。"/>}
+  </Page>
 }
 type ItemActions = {
   onDelete:(id:string)=>void
@@ -416,8 +518,8 @@ function Analysis({items,income,start,end,onEdit,onDelete,onSubscription}:ItemAc
   })
   return <Page title="收支统计">
     <section className="report-summary">
-      <div><small>{start} 至 {end}</small><p>账本支出</p><strong><Money value={sum/100}/></strong>
-        <small>收入 <Money value={income}/></small></div>
+      <div><small>{start.slice(5)} 至 {end.slice(5)} · 账本支出</small><strong><Money value={sum/100}/></strong>
+        <small>收入 <Money value={income}/></small><small className="stat-net">收支差额 <Money value={income-sum/100}/></small></div>
       <div className="donut" style={{background:sum?'conic-gradient('+slices.join(',')+')':'#e9eaf3'}}><span>{items.length} 笔</span></div>
     </section>
     <div className="rank-head"><h2>支出去向</h2><div>{(['categoryGroup','category'] as const).map(key=><button key={key} aria-pressed={key===groupBy} onClick={()=>{setGroupBy(key);setChosen('')}}>{key==='categoryGroup'?'大类':'小类'}</button>)}</div></div>
@@ -430,7 +532,7 @@ function Analysis({items,income,start,end,onEdit,onDelete,onSubscription}:ItemAc
     })}</div>
     {!rows.length?<Empty text="本账期还没有支出。"/>:<>
       <div id="rank-detail" className="rank-head"><h2>{chosen||'全部'} · 支出排行</h2>{chosen&&<button onClick={()=>setChosen('')}>查看全部</button>}</div>
-      <div className="records-panel">{rows.slice(0,limit).map(item=><div key={item.id}><small>{item.date}</small>
+      <div className="records-panel rank-list">{rows.slice(0,limit).map((item,index)=><div key={item.id}><small><span>{String(index+1).padStart(2,'0')}</span>{item.date}</small>
         <SwipeRecord item={item} onDelete={()=>{if(rows.length===1)setChosen('');onDelete(item.id)}} onEdit={()=>{setChosen('');onEdit(item)}} onSubscription={()=>onSubscription(item)}/></div>)}</div>
       {rows.length>limit&&<button className="show-all" onClick={()=>setLimit(rows.length)}>查看全部 {rows.length} 笔</button>}
     </>}
@@ -438,48 +540,67 @@ function Analysis({items,income,start,end,onEdit,onDelete,onSubscription}:ItemAc
 }
 
 function Records({items,monthItems,onDelete,onEdit,selectedDate,onClearDate,onSubscription}:{items:Transaction[];monthItems:Transaction[];onSubscription:(item:Transaction)=>void;onDelete:(id:string)=>void;onEdit:(item:Transaction)=>void;selectedDate:string|null;onClearDate:()=>void}) {
-  const [scope,setScope]=useState<'month'|'all'|'custom'>('month')
+  type Filter={scope:'month'|'all'|'custom';from:string;to:string;group:string;category:string;date:string|null}
+  const empty:Filter={scope:'month',from:'',to:'',group:'',category:'',date:null}
+  const [applied,setApplied]=useState<Filter>(empty)
+  const [draft,setDraft]=useState<Filter|null>(null)
   const [query,setQuery]=useState('')
-  const scoped=selectedDate||scope!=='month'?items:monthItems
-  const [filters,setFilters]=useState(false)
-  const [from,setFrom]=useState('')
-  const [to,setTo]=useState('')
-  const [group,setGroup]=useState('')
-  const [category,setCategory]=useState('')
+  const current={...applied,date:selectedDate}
+  const {scope,from,to,group,category,date}=draft||current
+  const invalid=scope==='custom'&&!!from&&!!to&&from>to
   const groups=[...new Set(items.map(item=>item.categoryGroup||'未分类'))]
   const categories=[...new Set(items.filter(item=>!group||(item.categoryGroup||'未分类')===group).map(item=>item.category))]
-  const filtered=filterTransactions(scoped,{date:selectedDate,from:scope==='custom'?from:'',to:scope==='custom'?to:'',group,category,query})
+  const matching=(f:Filter)=>filterTransactions(f.date||f.scope!=='month'?items:monthItems,{
+    ...f,from:f.scope==='custom'?f.from:'',to:f.scope==='custom'?f.to:'',query
+  })
+  const filtered=matching(current)
   const dates=[...new Set(filtered.map(item=>item.date))].sort((a,b)=>b.localeCompare(a))
-  return <Page title={selectedDate?selectedDate+' 账目':'账目明细'} action="筛选" onAction={()=>setFilters(!filters)}>
-    <div className="record-search panel">
-      <label className="search-field"><Search size={17}/><input type="search" aria-label="搜索账目" placeholder="搜索名称、备注或分类" value={query} onChange={event=>setQuery(event.target.value)}/></label>
-      <select aria-label="查询范围" value={selectedDate?'day':scope} onChange={event=>{onClearDate();setScope(event.target.value as typeof scope)}}>
-        {selectedDate&&<option value="day">所选日期</option>}
-        <option value="month">本账期</option><option value="all">全部日期</option><option value="custom">自定义时间</option>
-      </select>
+  const scopeName=selectedDate|| (applied.scope==='month'?'本账期':applied.scope==='all'?'全部日期':'自定义时间')
+  const apply=(next:Filter)=>{
+    if(!next.date)onClearDate()
+    setApplied(next)
+    setDraft(null)
+  }
+  return <Page title="账目明细">
+    <div className="ledger-tools">
+      <label className="search-field"><Search size={18}/><input type="search" aria-label="搜索账目" placeholder="搜索名称、备注或分类" value={query} onChange={event=>setQuery(event.target.value)}/></label>
+      <button type="button" onClick={()=>setDraft(current)}><ListFilter size={17}/>筛选</button>
     </div>
-    {selectedDate&&<button className="more-back" onClick={()=>{onClearDate();setScope('month')}}>查看本账期全部日期</button>}
-    {(filters||scope==='custom')&&<section className="panel record-filters">{scope==='custom'&&<div className="date-time-fields"><label>开始时间<input type="datetime-local" value={from} onChange={event=>setFrom(event.target.value)}/></label><label>结束时间<input type="datetime-local" value={to} onChange={event=>setTo(event.target.value)}/></label></div>}<label>大类<select value={group} onChange={event=>{setGroup(event.target.value);setCategory('')}}><option value="">全部分类</option>{groups.map(name=><option key={name}>{name}</option>)}</select></label><label>小类<select value={category} onChange={event=>setCategory(event.target.value)}><option value="">全部小类</option>{categories.map(name=><option key={name}>{name}</option>)}</select></label><button type="button" onClick={()=>{setFrom('');setTo('');setGroup('');setCategory('');setQuery('')}}>清除筛选</button>{scope==='custom'&&from&&to&&from>to&&<small>开始时间不能晚于结束时间。</small>}</section>}
-    <div className="record-filter-summary"><span>共 {filtered.length} 笔支出</span><strong><Money value={filtered.reduce((sum,item)=>sum+item.amount,0)}/></strong></div>
-    <div className="records-panel">{dates.length?dates.map(date=>{const rows=filtered.filter(item=>item.date===date).sort((a,b)=>(b.time||'').localeCompare(a.time||''));return <section className="record-date-group" key={date}><div className="record-date-heading"><b>{date}</b><span>{rows.length} 笔 · <Money value={rows.reduce((sum,item)=>sum+item.amount,0)}/></span></div>{rows.map(item=><SwipeRecord key={item.id} item={item} onDelete={()=>onDelete(item.id)} onEdit={()=>onEdit(item)} onSubscription={()=>onSubscription(item)}/>)}</section>}):<div className="panel"><Empty text="没有符合筛选条件的账目。"/></div>}</div>
+    {(applied.group||applied.category||selectedDate||applied.scope!=='month')&&<button className="active-query" onClick={()=>apply(empty)}>{[scopeName,applied.group,applied.category].filter(Boolean).join(' · ')} <X size={14}/></button>}
+    {draft&&<Modal title="筛选账目" autoFocus={false} close={()=>setDraft(null)}>
+      <div className="segments">{(['month','all','custom'] as const).map((key,i)=><button type="button" key={key} aria-pressed={!date&&scope===key} onClick={()=>setDraft({...draft,date:null,scope:key})}>{['本账期','全部日期','自定义'][i]}</button>)}</div>
+      {date&&<span>所选日期　{date}</span>}
+      {scope==='custom'&&<div className="date-time-fields"><label>开始时间<input type="datetime-local" value={from} onChange={event=>setDraft({...draft,from:event.target.value})}/></label><label>结束时间<input type="datetime-local" value={to} onChange={event=>setDraft({...draft,to:event.target.value})}/></label></div>}
+      <div className="filter-pair">{([['大类',group,groups],['小类',category,categories]] as const).map(([label,value,choices],index)=><label key={label}>{label}<select aria-label={label} value={value} onChange={event=>setDraft(index===0?{...draft,group:event.target.value,category:''}:{...draft,category:event.target.value})}><option value="">全部{label}</option>{choices.map(name=><option key={name}>{name}</option>)}</select></label>)}</div>
+      {invalid&&<small role="alert">开始时间不能晚于结束时间。</small>}
+      <div className="filter-actions"><button type="button" className="link-action" onClick={()=>setDraft(empty)}>重置筛选</button><button type="button" className="submit" disabled={invalid} onClick={()=>apply(draft)}>查看 {matching(draft).length} 笔</button></div>
+    </Modal>}
+    <div className="ledger-count"><span>{filtered.length} 笔支出</span><strong><Money value={filtered.reduce((sum,item)=>sum+Math.round(item.amount*100),0)/100}/></strong></div>
+    <div className="records-panel">{dates.length?dates.map(date=>{const rows=filtered.filter(item=>item.date===date).sort((a,b)=>(b.time||'').localeCompare(a.time||''));return <section className="record-date-group" key={date}><div className="record-date-heading"><b>{date===dateKey(new Date())?'今天':new Date(date+'T12:00:00').toLocaleDateString('zh-CN',{year:date.slice(0,4)===String(new Date().getFullYear())?undefined:'numeric',month:'long',day:'numeric',weekday:'short'})}</b><span>{rows.length} 笔 · <Money value={rows.reduce((sum,item)=>sum+item.amount,0)}/></span></div>{rows.map(item=><SwipeRecord key={item.id} item={item} onDelete={()=>onDelete(item.id)} onEdit={()=>onEdit(item)} onSubscription={()=>onSubscription(item)}/>)}</section>}):<div className="panel"><Empty text="没有符合筛选条件的账目。"/></div>}</div>
   </Page>
 }
-function TransactionIcon({item}:{item:Transaction}){
-  const group=item.categoryGroup||''
-  const Icon=diningKind(item)?(/饮|茶|咖啡/.test(item.category)?Coffee:Utensils):
-    /出行|交通/.test(group+item.category)?TrainFront:
-    /居住/.test(group)?Home:/健康/.test(group)?HeartPulse:/学习/.test(group)?GraduationCap:
-    /娱乐/.test(group)?Gamepad2:/人情/.test(group)?Gift:/订阅/.test(group)?Smartphone:ShoppingBag
-  return <span className="record-icon"><Icon size={18}/></span>
+const symbolMap:Record<string,typeof Home>={
+  '早餐':Croissant,'午餐':Utensils,'晚餐':Soup,'宵夜':Moon,'夜宵':Moon,'烧烤':Beef,'小吃':Sandwich,'外卖':Pizza,
+  '甜品':CakeSlice,'奶茶':CupSoda,'零食':Cookie,'咖啡':Coffee,'水果':Apple,'饮料':CupSoda,'牛奶乳品':Milk,
+  '酒水':Wine,'酒':Wine,'饮用水':GlassWater,'饮食':Utensils,'三餐':Utensils,'居住':Home,'交通':TrainFront,'出行':TrainFront,
+  '娱乐':Gamepad2,'人情':Gift,'健康':HeartPulse,'学习':GraduationCap,'订阅':Smartphone,'订阅与通信':Smartphone,'日常':ShoppingBag
+}
+function CategoryMark({group,name,custom}:{group:string;name:string;custom?:string}){
+  const Icon=symbolMap[name]||symbolMap[group]||Tags
+  const tone=/饮食|三餐|夜宵/.test(group)?'apricot':/出行|交通|健康/.test(group)?'sea':/人情|娱乐/.test(group)?'rose':'iris'
+  return <span className={'category-mark '+tone} aria-hidden="true">{custom||<Icon size={19}/>}</span>
 }
 function SwipeRecord({item,onDelete,onEdit,onSubscription}:{item:Transaction;onDelete:()=>void;onEdit:()=>void;onSubscription:()=>void}) {
+  const custom=useContext(CategoryContext).find(group=>group.name===item.categoryGroup)?.childIcons?.[item.category]
   const actions = <><button className="swipe-edit" aria-label={`编辑 ${item.title}`} onClick={onEdit}><Pencil size={18}/><span>编辑</span></button><button className="swipe-pay" onClick={onSubscription}><CalendarDays size={18}/><span>订阅</span></button><button className="swipe-delete" aria-label={`删除 ${item.title}`} onClick={onDelete}><Trash2 size={19}/><span>删除</span></button></>
   return <SwipeActions actionCount={3} actions={actions}>
-    <div className="line transaction-line">
-      <div className="record-title" role="button" tabIndex={0} onClick={onEdit} onKeyDown={e=>{if(e.key==='Enter')onEdit()}}>
-        <TransactionIcon item={item}/>
-        <div><b>{item.title}</b><small>{item.categoryGroup?`${item.categoryGroup} / `:''}{item.category} · {item.time||'未记录时间'}{item.budgetImpact === false ? ' · 自由基金' : ''}</small>{item.note&&<small className="record-note">{item.note}</small>}</div></div><div className="expense-value"><strong><Money value={-item.amount}/></strong><WorkCost amount={item.amount} date={item.date}/></div>
-    </div>
+    <button className="line transaction-line" onClick={onEdit}>
+      <span className="record-title">
+        <CategoryMark group={item.categoryGroup||''} name={item.category} custom={custom}/>
+        <span><b>{item.title}</b><small>{[item.category===item.title||item.category==='其他'?item.categoryGroup||item.category:item.category,item.time||'未记录时间',item.budgetImpact===false?'自由基金':''].filter(Boolean).join(' · ')}</small>{item.note&&<small className="record-note">{item.note}</small>}</span>
+      </span>
+      <span className="expense-value"><strong><Money value={-item.amount}/></strong><WorkCost amount={item.amount} date={item.date}/></span>
+    </button>
   </SwipeActions>
 }
 function SpendingPeriodCard({foodPattern,splitFoodAmounts,poolStats,initialCategory,onCategoryChange,categoryBudgets,onDateSelect,period,setPeriod,transactions,allocatedBudgetIds,dailyLimit,billingRemaining,nextDaily,monthlyBudget,otherBudget,thresholds,colors,squareOpacity,referenceDate,selectedMonth,billingStartDay}:{foodPattern?:FoodPattern;splitFoodAmounts?:boolean;poolStats:ReturnType<typeof budgetPool>;period:SpendingPeriod;setPeriod:(period:SpendingPeriod)=>void;transactions:Transaction[];allocatedBudgetIds:Set<string>;dailyLimit:number;billingRemaining:number;nextDaily:number|null;monthlyBudget:number;otherBudget:number;thresholds?:ChartThresholds;colors?:ChartColors;squareOpacity?:number;referenceDate:Date;selectedMonth:string;billingStartDay:number;initialCategory:SpendingCategory;onCategoryChange:(category:SpendingCategory)=>void;categoryBudgets:BudgetAllocation[];onDateSelect:(date:string)=>void}) {
@@ -522,12 +643,12 @@ function SpendingPeriodCard({foodPattern,splitFoodAmounts,poolStats,initialCateg
     <article className="period-card" data-food-pattern={foodPattern||'stripe'} style={paletteStyle}>
       <div className="period-heading"><button className="period-switch" onClick={()=>setPeriodOpen(true)}>{periodTitle}支出<ChevronDown size={16}/></button>
         {periodOpen&&<Modal title="选择周期" autoFocus={false} close={()=>setPeriodOpen(false)}>
-          <div className="pick-options">{(['week','seven','month'] as const).map(key=><button key={key} type="button" aria-pressed={period===key&&!weekOffset} onClick={()=>{setPeriod(key);setWeekOffset(0);setPeriodOpen(false)}}>{labels[key]}</button>)}</div>
-          <div className="pick-options"><button type="button" onClick={()=>{setWeekOffset(weekOffset+1);setPeriod('week');setPeriodOpen(false)}}>上一周</button><button type="button" disabled={!weekOffset} onClick={()=>{setWeekOffset(weekOffset-1);setPeriodOpen(false)}}>下一周</button></div>
+          <div className="segments">{(['week','seven','month'] as const).map(key=><button key={key} type="button" aria-pressed={period===key&&!weekOffset} onClick={()=>{setPeriod(key);setWeekOffset(0);setPeriodOpen(false)}}>{labels[key]}</button>)}</div>
+          <div className="week-jump"><button type="button" onClick={()=>{setWeekOffset(weekOffset+1);setPeriod('week');setPeriodOpen(false)}}><ChevronLeft size={16}/>上一周</button><span>{days[0].dateKey.slice(5)} – {days[days.length-1].dateKey.slice(5)}</span><button type="button" disabled={!weekOffset} onClick={()=>{setWeekOffset(weekOffset-1);setPeriodOpen(false)}}>下一周<ChevronRight size={16}/></button></div>
         </Modal>}<CategorySelector value={category} onChange={setCategory}/></div>
       <div className="period-total"><strong><Money value={summary.total}/></strong><span>日均 <b><Money value={summary.dailyAverage}/></b></span></div>
       {period==='month'?<div className="calendar-chart"><div className="calendar-weekdays">{weekdays.map(day=><span key={day}>{day}</span>)}</div><div className="calendar-grid" style={{'--start-column':String((days[0].date.getDay()+6)%7+1)} as React.CSSProperties}>{days.map(day=><span role="button" tabIndex={0} aria-label={`${day.dateKey} 支出 ${yuan(day.amount)}，查看当天账目`} onClick={()=>onDateSelect(day.dateKey)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onDateSelect(day.dateKey)}}} key={day.dateKey} className={`${day.future?'future':''} ${day.amount?'spent':''} ${tone(day.amount)}`} title={`${day.dateKey} ${yuan(day.amount)}`}><strong style={{fontSize:chartFontSize(day.amount)}}>{day.future?'':day.amount.toFixed(2)}</strong><small>{day.date.getMonth()+1}/{day.date.getDate()}</small></span>)}</div></div>:<div className="bar-chart" aria-label={`${periodTitle}${categoryLabel}支出柱状图`}>{days.map(day=>{const height=spentHeight(day.amount);return <div role="button" tabIndex={0} aria-current={day.dateKey===dateKey(new Date())?'date':undefined} aria-label={day.dateKey+' 支出 '+yuan(day.amount)} onKeyDown={event=>{if(event.key==='Enter')onDateSelect(day.dateKey)}} onClick={()=>onDateSelect(day.dateKey)} className={`bar-day ${day.future?'future':''} ${tone(day.amount)}`} key={day.dateKey}><div className="bar-track" title={`${day.dateKey}：支出 ${yuan(day.amount)}`}><i className="segmented-bar" style={{height:`${height}px`}}><span className="bar-meal" style={{height:`${day.amount>0?Math.max(0,Math.min(100,day.mealAmount/day.amount*100)):0}%`}}/><span className="bar-extra" style={{height:`${day.amount>0?Math.max(0,Math.min(100,day.extraAmount/day.amount*100)):0}%`}}/></i>{day.amount>0&&<div className={`bar-value ${splitFoodAmounts&&category==='food'?'bar-value-split':''}`} style={{bottom:`${height+4}px`,fontSize:chartFontSize(day.amount,splitFoodAmounts&&category==='food')}}>{splitFoodAmounts&&category==='food'?<><span className="amount-extra"><Money value={day.extraAmount} currency={false}/></span><span className="amount-meal"><Money value={day.mealAmount} currency={false}/></span></>:<Money value={day.amount} currency={false}/>}</div>}</div><span>周{weekdays[(day.date.getDay()+6)%7]}<small>{day.date.getMonth()+1}/{day.date.getDate()}</small></span></div>})}</div>}
-      <div className="period-meta">{category==='food'?<div className="allowance-layout">{period==='week'&&<div className="allowance-week"><span>周额 <Money value={weekLimit}/></span><span>剩余 <Money value={weekLimit-summary.total}/></span>{showBilling&&<span className="allowance-billing">本账期剩余 <Money value={billingRemaining}/></span>}</div>}<div className={`allowance-matrix ${hasForecast?'has-forecast':''}`}>{hasForecast&&<span className="allowance-forecast">明日 <Money value={nextDaily!}/></span>}<span>日额 <Money value={dailyLimit}/></span><span>剩余 <Money value={dailyLimit-todaySpent}/></span>{poolStats&&weekOffset===0&&<>{hasForecast&&<span className="allowance-forecast">明日 {poolStats.nextDaily!==null?<Money value={poolStats.nextDaily}/>: '—'}</span>}<span>动态 <Money value={poolStats.daily}/></span><span>剩余 <Money value={poolStats.todayLeft}/></span></>}</div></div>:<span>颜色参考{category==='other'?'剩余预算':category==='all'?'生活预算':spendingLabels[category]}日额 <Money value={colorDailyLimit}/></span>}</div>
+      <div className="period-meta">{category==='food'?<div className={hasForecast||showBilling?"allowance-layout":"allowance-layout simple"}>{period==='week'&&<div className="allowance-week"><span>周额 <Money value={weekLimit}/></span><span>剩余 <Money value={weekLimit-summary.total}/></span>{showBilling&&<span className="allowance-billing">本账期剩余 <Money value={billingRemaining}/></span>}</div>}<div className={`allowance-matrix ${hasForecast?'has-forecast':''}`}>{hasForecast&&<span className="allowance-forecast">明日 <Money value={nextDaily!}/></span>}<span>日额 <Money value={dailyLimit}/></span><span>剩余 <Money value={dailyLimit-todaySpent}/></span>{poolStats&&weekOffset===0&&<>{hasForecast&&<span className="allowance-forecast">明日 {poolStats.nextDaily!==null?<Money value={poolStats.nextDaily}/>: '—'}</span>}<span>动态 <Money value={poolStats.daily}/></span><span>剩余 <Money value={poolStats.todayLeft}/></span></>}</div></div>:<span>颜色参考{category==='other'?'剩余预算':category==='all'?'生活预算':spendingLabels[category]}日额 <Money value={colorDailyLimit}/></span>}</div>
     </article>
   </SwipeActions>
 }
@@ -546,7 +667,7 @@ function ShoppingPage({items,onSave,onDelete}:{items:ShoppingItem[];onSave:(item
  const summary=shoppingSummary(items)
  const toggle=(item:ShoppingItem)=>onSave(items.map(value=>value.id===item.id?{...value,purchased:!value.purchased}:value))
  const ordered=[...items].sort((a,b)=>Number(a.purchased)-Number(b.purchased))
- return <Page title="购物清单" action="添加物品" onAction={()=>setAdding(true)}><p className="description">近期准备采购的东西，买完勾选。与愿望清单分开，不占预算，也不会自动生成支出。</p><section className="panel shopping-summary"><span>待购 {summary.pending} 项 · 已购 {summary.completed} 项</span><b>待购预计 <Money value={summary.estimate}/></b>{summary.unpriced>0&&<small>{summary.unpriced} 项尚未填写价格，不计入预计金额。</small>}</section><div className="shopping-list">{ordered.map(item=><SwipeActions key={item.id} actionCount={3} actions={<><button className="swipe-pay" onClick={()=>toggle(item)}><Check size={17}/><span>{item.purchased?'恢复待购':'标记已购'}</span></button><button className="swipe-edit" onClick={()=>setEditing(item)}><Pencil size={17}/><span>编辑</span></button><button className="swipe-delete" onClick={()=>onDelete(item)}><Trash2 size={17}/><span>删除</span></button></>}><div className={`panel shopping-row ${item.purchased?'purchased':''}`}><input type="checkbox" aria-label={`标记${item.title}已购`} checked={item.purchased} onChange={()=>toggle(item)}/><div><b>{item.title}</b><small>数量 {item.quantity}{item.note?' · '+item.note:''}</small></div><strong>{item.unitPrice===undefined?'未定价':<Money value={item.unitPrice*item.quantity}/>}</strong></div></SwipeActions>)}</div>{!items.length&&<Empty text="把近期要买的东西列下来，买完勾选。"/>}{(adding||editing)&&<ShoppingForm initial={editing||undefined} close={()=>{setAdding(false);setEditing(null)}} save={item=>{onSave(editing?items.map(value=>value.id===item.id?item:value):[item,...items]);setAdding(false);setEditing(null)}}/>}</Page>
+ return <Page title="购物清单" action="添加物品" onAction={()=>setAdding(true)}><p className="description">勾选已购只更新清单，不会自动记账。</p><section className="panel shopping-summary"><span>待购 {summary.pending} 项 · 已购 {summary.completed} 项</span><b>待购预计 <Money value={summary.estimate}/></b>{summary.unpriced>0&&<small>{summary.unpriced} 项尚未填写价格，不计入预计金额。</small>}</section><div className="shopping-list">{ordered.map(item=><SwipeActions key={item.id} actionCount={3} actions={<><button className="swipe-pay" onClick={()=>toggle(item)}><Check size={17}/><span>{item.purchased?'恢复待购':'标记已购'}</span></button><button className="swipe-edit" onClick={()=>setEditing(item)}><Pencil size={17}/><span>编辑</span></button><button className="swipe-delete" onClick={()=>onDelete(item)}><Trash2 size={17}/><span>删除</span></button></>}><div className={`panel shopping-row ${item.purchased?'purchased':''}`}><input type="checkbox" aria-label={`标记${item.title}已购`} checked={item.purchased} onChange={()=>toggle(item)}/><div><b>{item.title}</b><small>数量 {item.quantity}{item.note?' · '+item.note:''}</small></div><strong>{item.unitPrice===undefined?'未定价':<Money value={item.unitPrice*item.quantity}/>}</strong></div></SwipeActions>)}</div>{!items.length&&<Empty text="还没有待购物品。"/>}{(adding||editing)&&<ShoppingForm initial={editing||undefined} close={()=>{setAdding(false);setEditing(null)}} save={item=>{onSave(editing?items.map(value=>value.id===item.id?item:value):[item,...items]);setAdding(false);setEditing(null)}}/>}</Page>
 }
 function ShoppingForm({initial,close,save}:{initial?:ShoppingItem;close:()=>void;save:(item:ShoppingItem)=>void}){
  const [title,setTitle]=useState(initial?.title||'')
@@ -557,7 +678,7 @@ function ShoppingForm({initial,close,save}:{initial?:ShoppingItem;close:()=>void
  return <Modal title={initial?'编辑购物物品':'添加购物物品'} close={close}><label>物品名称<input maxLength={60} value={title} onChange={event=>setTitle(event.target.value)}/></label><label>数量<input type="number" min="1" max="9999" step="1" value={quantity} onChange={event=>setQuantity(event.target.value)}/></label><label>预计单价（可选）<input type="number" min="0" step="0.01" inputMode="decimal" value={price} onChange={event=>setPrice(event.target.value)}/></label><label>备注（可选）<textarea maxLength={200} value={note} onChange={event=>setNote(event.target.value)}/></label><button type="button" className="primary" disabled={!valid} onClick={()=>save({id:initial?.id||uid(),title:title.trim(),quantity:+quantity,unitPrice:price===''?undefined:+price,note:note.trim()||undefined,purchased:initial?.purchased||false})}>保存并关闭</button></Modal>
 }
 function Wishes({ledger,stats,onAdd,onBuy,onEdit,onDelete}:{ledger:Ledger;stats:ReturnType<typeof calc>;onAdd:()=>void;onBuy:(id:string)=>void;onEdit:(wish:Wish)=>void;onDelete:(wish:Wish)=>void}) {
-  return <Page title="愿望清单" action="添加愿望" onAction={onAdd}><p className="description">愿望先作计划，购买后才计入支出。</p><div className="cards">{ledger.wishes.length ? ledger.wishes.map(x => <SwipeActions key={x.id} className="wish-swipe" actionCount={3} actions={<><button className="swipe-pay" onClick={()=>onBuy(x.id)}><Check size={19}/><span>已购买</span></button><button className="swipe-edit" onClick={()=>onEdit(x)}><Pencil size={18}/><span>编辑</span></button><button className="swipe-delete" onClick={()=>onDelete(x)}><Trash2 size={19}/><span>删除</span></button></>}><article className="wish"><div><span className="pill">{x.intensity}/10 想要</span><h3>{x.title}</h3><small>{x.source === 'budget' ? '本月可支配额度' : x.source === 'freedom' ? '自由基金' : '暂未决定'}</small></div><b><Money value={x.amount}/></b></article></SwipeActions>) : <Empty text="把想买的东西放进来，再决定它值不值得占用预算。"/>}</div><div className="notice">计划中的愿望：<b><Money value={stats.wishReserved}/></b></div></Page>
+  return <Page title="愿望清单" action="添加愿望" onAction={onAdd}><div className="wish-total"><Heart size={19}/>计划内愿望<b><Money value={stats.wishReserved}/></b></div><div className="cards">{ledger.wishes.length ? ledger.wishes.map(x => <SwipeActions key={x.id} className="wish-swipe" actionCount={3} actions={<><button className="swipe-pay" onClick={()=>onBuy(x.id)}><Check size={19}/><span>已购买</span></button><button className="swipe-edit" onClick={()=>onEdit(x)}><Pencil size={18}/><span>编辑</span></button><button className="swipe-delete" onClick={()=>onDelete(x)}><Trash2 size={19}/><span>删除</span></button></>}><article className="wish"><div><span className="pill">{x.intensity}/10 想要</span><h3>{x.title}</h3><small>{x.source === 'budget' ? '本月可支配额度' : x.source === 'freedom' ? '自由基金' : '暂未决定'}</small></div><b><Money value={x.amount}/></b></article></SwipeActions>) : <Empty text="还没有愿望。标记购买后才会记入支出。"/>}</div></Page>
 }
 function SwipeActions({children,actions,actionCount=1,className='',leftActions,leftActionCount=0}:{children:React.ReactNode;actions:React.ReactNode;actionCount?:number;className?:string;leftActions?:React.ReactNode;leftActionCount?:number}) {
   const shell = useRef<HTMLDivElement>(null)
@@ -595,7 +716,7 @@ function SwipeActions({children,actions,actionCount=1,className='',leftActions,l
   const start = (id:number,x:number,y:number,target:EventTarget|null) => {
     if(!(target instanceof Element)||target.closest('.swipe-shell')!==shell.current)return
     suppressClick.current=0
-    if(target.closest('.swipe-actions,input,textarea,select'))return
+    if(target.closest('.swipe-actions,.order-grip,input,textarea,select'))return
     pointer.current={id,x,y,dragging:false}
   }
   const move = (id:number,x:number,y:number) => {
@@ -690,13 +811,22 @@ function SettingsPage({workspace,onRestoreWorkspace,ledger,update,onReset,onExpo
   const [confirmingReset,setConfirmingReset] = useState(false)
   const display=ledger.display||defaultDisplay
   return <Page title="偏好与数据"><div className="panel settings">
-    <details className="preference-section"><summary>工资与支出时间</summary><WorkCostSettings ledger={ledger} update={update}/></details>
-    <section className="display-card"><b>显示设置</b><label>外观<select aria-label="外观" value={display.theme||'system'} onChange={e=>update({...ledger,display:{...display,theme:e.target.value as DisplayPreferences['theme']}})}><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label><label className="switch-row"><span>金额使用千位分隔符<small>{display.groupThousands?'显示为 1,000.00':'显示为 1000.00'}</small></span><input type="checkbox" checked={display.groupThousands} onChange={e=>update({...ledger,display:{...display,groupThousands:e.target.checked}})}/></label><label>界面字体<select value={display.font} onChange={e=>update({...ledger,display:{...display,font:e.target.value as DisplayPreferences['font']}})}><option value="system">系统默认</option><option value="rounded">圆润字体</option><option value="serif">宋体</option></select></label></section>
-    <details className="preference-section"><summary>支出图表与配色</summary><ChartPatterns pattern={ledger.foodPattern} split={ledger.splitFoodAmounts} onChange={(foodPattern,splitFoodAmounts)=>update({...ledger,foodPattern,splitFoodAmounts})}/>
+    <section className="display-card appearance">
+      <b>外观</b>
+      <div className="theme-picker">{([['system','跟随系统',Monitor],['light','浅色',Sun],['dark','深色',Moon]] as const).map(([id,text,Icon])=>
+        <button key={id} aria-pressed={(display.theme||'system')===id} onClick={()=>update({...ledger,display:{...display,theme:id}})}>
+          <span className={'theme-sample '+id}><i/><i/><i/></span>
+          <span><Icon size={14}/>{text}</span>
+        </button>)}</div>
+      <label className="switch-row"><span>金额千位分隔符<small>{display.groupThousands?'1,000.00':'1000.00'}</small></span><input type="checkbox" checked={display.groupThousands} onChange={e=>update({...ledger,display:{...display,groupThousands:e.target.checked}})}/></label>
+      <label className="font-choice">界面字体<select value={display.font} onChange={e=>update({...ledger,display:{...display,font:e.target.value as DisplayPreferences['font']}})}><option value="system">系统默认</option><option value="rounded">圆润字体</option><option value="serif">宋体</option></select></label>
+    </section>
+    <details className="preference-section"><summary><Banknote size={18}/>工资与支出时间</summary><WorkCostSettings ledger={ledger} update={update}/></details>
+    <details className="preference-section"><summary><ChartColumn size={18}/>支出图表与配色</summary><ChartPatterns pattern={ledger.foodPattern} split={ledger.splitFoodAmounts} onChange={(foodPattern,splitFoodAmounts)=>update({...ledger,foodPattern,splitFoodAmounts})}/>
     <ChartThresholdSettings thresholds={ledger.chartThresholds} colors={ledger.chartColors} squareOpacity={ledger.chartSquareOpacity} onSave={chartThresholds=>update({...ledger,chartThresholds})} onSaveColors={chartColors=>update({...ledger,chartColors})} onSaveOpacity={chartSquareOpacity=>update({...ledger,chartSquareOpacity})}/>
     </details>
-    <details className="preference-section"><summary>导入与导出</summary><ImportExportSettings ledger={ledger} update={update} workspace={workspace} onRestoreWorkspace={onRestoreWorkspace}/></details>
-    <details className="preference-section"><summary>重置与撤回</summary><section className="reset-card"><div><b>重置当前账本</b><small>只重置当前账本，其他账本不受影响。请先决定是否导出完整备份。</small></div>{confirmingReset?<div className="reset-confirm"><span>重置前要导出数据吗？</span><button type="button" onClick={()=>setConfirmingReset(false)}>取消</button><button type="button" onClick={()=>{onExportBackup();onReset();setConfirmingReset(false)}}>导出并重置</button><button type="button" className="danger" onClick={()=>{onReset();setConfirmingReset(false)}}>不导出，直接重置</button></div>:<button type="button" className="reset-button" onClick={()=>setConfirmingReset(true)}>重置数据</button>}{canUndoReset&&<button type="button" className="undo-reset" onClick={onUndoReset}><RotateCcw size={16}/>撤回刚才的重置</button>}</section>
+    <details className="preference-section"><summary><ArrowLeftRight size={18}/>导入与导出</summary><ImportExportSettings ledger={ledger} update={update} workspace={workspace} onRestoreWorkspace={onRestoreWorkspace}/></details>
+    <details className="preference-section"><summary><RotateCcw size={18}/>重置与撤回</summary><section className="reset-card"><div><b>重置当前账本</b><small>只重置当前账本，其他账本不受影响。请先决定是否导出完整备份。</small></div>{confirmingReset?<div className="reset-confirm"><span>重置前要导出数据吗？</span><button type="button" onClick={()=>setConfirmingReset(false)}>取消</button><button type="button" onClick={()=>{onExportBackup();onReset();setConfirmingReset(false)}}>导出并重置</button><button type="button" className="danger" onClick={()=>{onReset();setConfirmingReset(false)}}>不导出，直接重置</button></div>:<button type="button" className="reset-button" onClick={()=>setConfirmingReset(true)}>重置数据</button>}{canUndoReset&&<button type="button" className="undo-reset" onClick={onUndoReset}><RotateCcw size={16}/>撤回刚才的重置</button>}</section>
     </details>
     <p>数据仅保存在当前设备；需要跨设备使用时，请先导出再在另一设备导入。</p>
   </div></Page>
@@ -796,9 +926,9 @@ function CategorySettings({ledger,update,onTrash}:{ledger:Ledger;update:(ledger:
     }
     setEditing(null)
   }
-  return <Page title="分类管理" action="补充常用分类" onAction={()=>{const next=groups.map(group=>({...group,children:[...new Set([...group.children,...(defaultCategoryGroups.find(item=>item.name===group.name)?.children||[]),...(group.name==='零食饮品'?['咖啡','水果','零食','酒']:[])])]}));saveGroups(addCommonCategories([...next,...defaultCategoryGroups.filter(group=>!(ledger.foodVersion&&group.kind)&&!next.some(item=>item.name===group.name))]))}}><p className="description">点按展开小类，滑动可改名、换图标或删除。</p><div className="category-groups">{groups.map(group=><section className="panel category-group" key={group.name}><SwipeActions actionCount={3} actions={<><button className="swipe-edit" onClick={()=>{setDraft(group.name);setEditing({group:group.name})}}><Pencil size={17}/><span>改名</span></button><button className="swipe-pay" onClick={()=>setEditing({group:group.name,icon:true})}><span>{group.icon||'✨'}</span><span>图标</span></button><button className="swipe-delete" disabled={(group.name==='三餐'||group.name==='饮食')||groups.length===1} onClick={()=>onTrash('categoryGroup',group.name,group,{...ledger,categoryGroups:groups.filter(item=>item.name!==group.name)})}><Trash2 size={18}/><span>删除</span></button></>}><button className="category-group-head" aria-expanded={expanded===group.name} onClick={()=>setExpanded(expanded===group.name?'':group.name)}><span className="category-icon">{group.icon||'✨'}</span><h2>{group.name}</h2><small>{group.children.length} 个小类</small><ChevronDown size={16}/></button></SwipeActions>{expanded===group.name&&<><div className="category-rows">{group.children.map(child=><SwipeActions key={child} actionCount={3} actions={<><button className="swipe-edit" onClick={()=>{setDraft(child);setEditing({group:group.name,child})}}><Pencil size={17}/><span>改名</span></button><button className="swipe-pay" onClick={()=>setEditing({group:group.name,child,icon:true})}><span>{childIcon(group,child)}</span><span>图标</span></button><button className="swipe-delete" disabled={child==='其他'} onClick={()=>onTrash('categoryChild',child,{groupName:group.name,childName:child},{...ledger,categoryGroups:groups.map(item=>item.name===group.name?{...item,children:item.children.filter(name=>name!==child)}:item)})}><Trash2 size={18}/><span>删除</span></button></>}><div className="category-child-row"><span className="category-icon">{childIcon(group,child)}</span><span>{child}</span></div></SwipeActions>)}</div><div className="category-add"><input value={childNames[group.name]||''} onChange={event=>setChildNames({...childNames,[group.name]:event.target.value})} maxLength={20} placeholder="添加小类"/><button type="button" disabled={!childNames[group.name]?.trim()||group.children.includes(childNames[group.name].trim())} onClick={()=>{saveGroups(groups.map(item=>item.name===group.name?{...item,children:[...item.children,childNames[group.name].trim()]}:item));setChildNames({...childNames,[group.name]:''})}}>添加</button></div></>}</section>)}</div><div className="category-add category-add-group"><input value={groupName} onChange={event=>setGroupName(event.target.value)} maxLength={20} placeholder="添加大类"/><button type="button" disabled={!groupName.trim()||groups.some(group=>group.name===groupName.trim())} onClick={()=>{saveGroups([...groups,{name:groupName.trim(),icon:'✨',children:['其他']}]);setGroupName('')}}>添加大类</button></div>{editing&&<Modal title={editing.icon?'选择图标':'编辑分类'} close={()=>setEditing(null)}>{editing.icon?<div className="category-icon-grid">{icons.map(icon=><button key={icon} type="button" onClick={()=>{saveGroups(groups.map(group=>group.name===editing.group?editing.child?{...group,childIcons:{...group.childIcons,[editing.child]:icon}}:{...group,icon}:group));setEditing(null)}}>{icon}</button>)}</div>:<><label>分类名称<input autoFocus value={draft} maxLength={20} onChange={event=>setDraft(event.target.value)}/></label><button type="button" className="submit" disabled={!draft.trim()} onClick={rename}>保存</button></>}</Modal>}</Page>
+  return <Page title="分类管理" action="补充常用分类" onAction={()=>{const next=groups.map(group=>({...group,children:[...new Set([...group.children,...(defaultCategoryGroups.find(item=>item.name===group.name)?.children||[]),...(group.name==='零食饮品'?['咖啡','水果','零食','酒']:[])])]}));saveGroups(addCommonCategories([...next,...defaultCategoryGroups.filter(group=>!(ledger.foodVersion&&group.kind)&&!next.some(item=>item.name===group.name))]))}}><p className="description">点按展开小类，滑动可改名、换图标或删除。</p><div className="category-groups">{groups.map(group=><section className="panel category-group" key={group.name}><SwipeActions actionCount={3} actions={<><button className="swipe-edit" onClick={()=>{setDraft(group.name);setEditing({group:group.name})}}><Pencil size={17}/><span>改名</span></button><button className="swipe-pay" onClick={()=>setEditing({group:group.name,icon:true})}><span>{group.icon||'✨'}</span><span>图标</span></button><button className="swipe-delete" disabled={(group.name==='三餐'||group.name==='饮食')||groups.length===1} onClick={()=>onTrash('categoryGroup',group.name,group,{...ledger,categoryGroups:groups.filter(item=>item.name!==group.name)})}><Trash2 size={18}/><span>删除</span></button></>}><button className="category-group-head" aria-expanded={expanded===group.name} onClick={()=>setExpanded(expanded===group.name?'':group.name)}><span className="category-icon">{group.icon||'✨'}</span><h2>{group.name}</h2><small>{group.children.length} 个小类</small><ChevronDown size={16}/></button></SwipeActions>{expanded===group.name&&<><div className="category-rows">{group.children.map(child=><SwipeActions key={child} actionCount={3} actions={<><button className="swipe-edit" onClick={()=>{setDraft(child);setEditing({group:group.name,child})}}><Pencil size={17}/><span>改名</span></button><button className="swipe-pay" onClick={()=>setEditing({group:group.name,child,icon:true})}><span>{childIcon(group,child)}</span><span>图标</span></button><button className="swipe-delete" disabled={child==='其他'} onClick={()=>onTrash('categoryChild',child,{groupName:group.name,childName:child},{...ledger,categoryGroups:groups.map(item=>item.name===group.name?{...item,children:item.children.filter(name=>name!==child)}:item)})}><Trash2 size={18}/><span>删除</span></button></>}><div className="category-child-row"><CategoryMark group={group.name} name={child} custom={group.childIcons?.[child]}/><span>{child}</span></div></SwipeActions>)}</div><div className="category-add"><input value={childNames[group.name]||''} onChange={event=>setChildNames({...childNames,[group.name]:event.target.value})} maxLength={20} placeholder="添加小类"/><button type="button" disabled={!childNames[group.name]?.trim()||group.children.includes(childNames[group.name].trim())} onClick={()=>{saveGroups(groups.map(item=>item.name===group.name?{...item,children:[...item.children,childNames[group.name].trim()]}:item));setChildNames({...childNames,[group.name]:''})}}>添加</button></div></>}</section>)}</div><div className="category-add category-add-group"><input value={groupName} onChange={event=>setGroupName(event.target.value)} maxLength={20} placeholder="添加大类"/><button type="button" disabled={!groupName.trim()||groups.some(group=>group.name===groupName.trim())} onClick={()=>{saveGroups([...groups,{name:groupName.trim(),icon:'✨',children:['其他']}]);setGroupName('')}}>添加大类</button></div>{editing&&<Modal title={editing.icon?'选择图标':'编辑分类'} close={()=>setEditing(null)}>{editing.icon?<div className="category-icon-grid">{icons.map(icon=><button key={icon} type="button" onClick={()=>{saveGroups(groups.map(group=>group.name===editing.group?editing.child?{...group,childIcons:{...group.childIcons,[editing.child]:icon}}:{...group,icon}:group));setEditing(null)}}>{icon}</button>)}</div>:<><label>分类名称<input autoFocus value={draft} maxLength={20} onChange={event=>setDraft(event.target.value)}/></label><button type="button" className="submit" disabled={!draft.trim()} onClick={rename}>保存</button></>}</Modal>}</Page>
 }
-function Page({title,action,onAction,children}:{title:string;action?:string;onAction?:()=>void;children:React.ReactNode}) { return <><div className="page-title"><h1>{title}</h1>{action&&<button className="primary" onClick={onAction}>{action}</button>}</div>{children}</> }
+function Page({title,action,onAction,children}:{title:string;action?:string;onAction?:()=>void;children:React.ReactNode}) { return <><div className="page-title"><h1>{title}</h1>{action&&<button className="title-action" onClick={onAction}>{action.startsWith('添加')||action.startsWith('新建')?<Plus size={17}/>:action==='筛选'?<ListFilter size={16}/>:null}{action}</button>}</div>{children}</> }
 function Empty({text}:{text:string}) { return <div className="empty"><Sparkles size={22}/><p>{text}</p></div> }
 function Modal({title,children,close,autoFocus=true,className=''}:{title:string;children:React.ReactNode;close:()=>void;autoFocus?:boolean;className?:string}) {
   const ref = useRef<HTMLFormElement>(null)
@@ -846,7 +976,7 @@ function TransactionForm({close,save,initial,groups,budgets,mealTimes,quick,pinn
   const [touched,setTouched]=useState(!!initial)
   const [addingCategory,setAddingCategory]=useState(false)
   const [categoryName,setCategoryName]=useState('')
-  const activeGroup=groups.find(item=>item.name===group)??{name:group,children:[],kind:undefined}
+  const activeGroup:CategoryGroup=groups.find(item=>item.name===group)??{name:group,children:[],kind:undefined}
   const unchanged=!!initial&&category===initial.category&&group===originalGroup
   const isPinned=pinned.some(item=>sameCategory(item,{group,category}))
   const chooseCategory=(choice:CategoryChoice)=>{
@@ -882,21 +1012,21 @@ function TransactionForm({close,save,initial,groups,budgets,mealTimes,quick,pinn
   }
   return <Modal className="transaction-modal" autoFocus={false} title={initial?'编辑账目':'记一笔'} close={close}>
     <div className="transaction-amount">
-      <div className="quick-entry"><small>{childIcon(activeGroup,category)} {category} · 支出金额</small><div><span>¥</span>{manual?<input autoFocus inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.00"/>:<output style={{fontSize:amount.length>8?'clamp(18px,5.4vw,26px)':undefined}} aria-label="支出金额">{amount||'0.00'}</output>}</div><button type="button" className="keyboard-mode" onClick={()=>setManual(!manual)}><Keyboard size={18}/>{manual?'数字键盘':'输入法'}</button><WorkCost className="entry-work-cost" amount={Number(amount)} date={date}/></div>
+      <div className="quick-entry"><small><CategoryMark group={group} name={category} custom={activeGroup.childIcons?.[category]}/>{category}</small><div><span>¥</span>{manual?<input autoFocus inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.00"/>:<output style={{fontSize:amount.length>8?'clamp(18px,5.4vw,26px)':undefined}} aria-label="支出金额">{amount||'0.00'}</output>}</div><button type="button" className="keyboard-mode" aria-label={manual?'数字键盘':'输入法'} onClick={()=>setManual(!manual)}><Keyboard size={21}/></button><WorkCost className="entry-work-cost" amount={Number(amount)} date={date}/></div>
       {!manual&&<div className="entry-keypad" aria-label="记账数字键盘">{['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(value=><button type="button" aria-label={value==='⌫'?'退格':value} key={value} onClick={()=>key(value)}>{value==='⌫'?<Delete size={22}/>:value}</button>)}</div>}
     </div>
     <div ref={fields} className="transaction-fields" role="region" aria-label="分类与账目详情" tabIndex={0}>
-      <div className="entry-tabs">
+      <div className="entry-tabs segments">
         {quick.length>0&&<button aria-pressed={entryPane==='quick'} onClick={()=>setEntryPane('quick')} type="button">常用</button>}
         <button aria-pressed={entryPane==='categories'} onClick={()=>setEntryPane('categories')} type="button">全部分类</button>
         <button aria-pressed={entryPane==='details'} onClick={()=>setEntryPane('details')} type="button">时间与备注</button>
       </div>
-      {(entryPane==='categories'||(!quick.length&&entryPane==='quick'))&&<div className="entry-categories"><div className="entry-groups">{groups.map(item=><button type="button" key={item.name} className={group===item.name?'active':''} onClick={()=>chooseGroup(item.name)}>{item.icon} {item.name}</button>)}</div><div className="entry-children">{activeGroup.children.map(child=><button type="button" key={child} className={category===child?'active':''} onClick={()=>{setCategory(child);setTouched(true)}}>{childIcon(activeGroup,child)} {child}</button>)}</div></div>}
-      {entryPane==='quick'&&quick.length>0&&<div className="entry-quick-categories"><div className="entry-children">{quick.map(choice=><button type="button" key={JSON.stringify(choice)} className={sameCategory(choice,{group,category})?'active':''} onClick={()=>chooseCategory(choice)}><span>{groups.find(g=>g.name===choice.group)?.childIcons?.[choice.category]||commonCategoryIcons[choice.category]||'✦'}</span>{choice.category}<small>{choice.group}</small></button>)}</div></div>}
+      {(entryPane==='categories'||(!quick.length&&entryPane==='quick'))&&<div className="entry-categories"><div className="entry-groups">{groups.map(item=><button type="button" key={item.name} className={group===item.name?'active':''} onClick={()=>chooseGroup(item.name)}>{item.name}</button>)}</div><div className="entry-children">{activeGroup.children.map(child=><button type="button" key={child} className={category===child?'active':''} onClick={()=>{setCategory(child);setTouched(true)}}><CategoryMark name={child} group={group} custom={activeGroup.childIcons?.[child]}/>{child}</button>)}</div></div>}
+      {entryPane==='quick'&&quick.length>0&&<div className="entry-quick-categories"><div className="entry-children">{quick.map(choice=><button type="button" key={JSON.stringify(choice)} className={sameCategory(choice,{group,category})?'active':''} onClick={()=>chooseCategory(choice)}><CategoryMark name={choice.category} group={choice.group} custom={groups.find(g=>g.name===choice.group)?.childIcons?.[choice.category]}/>{choice.category}<small>{choice.group}</small></button>)}</div></div>}
       {entryPane==='quick'&&quick.length>0&&<button type="button" className="entry-shortcut" onClick={()=>setEntryPane('details')}><CalendarDays size={16}/>{date}　{time}<ChevronRight size={15}/></button>}
       {entryPane!=='details'&&<><div className="entry-category-tools">
-        <button type="button" aria-pressed={isPinned} disabled={!activeGroup.children.includes(category)} onClick={()=>onPin({group,category})}>{isPinned?'取消置顶':'置顶当前分类'}</button>
-        <button type="button" disabled={!groups.some(item=>item.name===group)} onClick={()=>setAddingCategory(!addingCategory)}>{addingCategory?'取消新增':'＋ 新增小类'}</button>
+        <button type="button" aria-pressed={isPinned} disabled={!activeGroup.children.includes(category)} onClick={()=>onPin({group,category})}>{isPinned?<PinOff size={15}/>:<Pin size={15}/>}{isPinned?'取消置顶':'置顶分类'}</button>
+        <button type="button" disabled={!groups.some(item=>item.name===group)} onClick={()=>setAddingCategory(!addingCategory)}>{addingCategory?<X size={16}/>:<Plus size={16}/>}{addingCategory?'取消新增':'新增小类'}</button>
       </div>
       {addingCategory&&<div className="category-add"><input aria-label="小类名称" placeholder={activeGroup.name+'的小类名称'} maxLength={20} value={categoryName} onChange={event=>setCategoryName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();finishAddingCategory()}}}/><button type="button" disabled={!categoryName.trim()} onClick={finishAddingCategory}>添加</button></div>}
       <small className="entry-budget-note">{foodKind?'计入'+(budgets.find(item=>item.kind===foodKind)?.name||group)+'预算':'计入剩余预算或指定预算'}</small></>}
